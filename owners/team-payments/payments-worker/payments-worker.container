@@ -1,0 +1,16 @@
+[Unit]
+Description=payments-worker (team-payments)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/example-org/payments-worker:1.4.2
+ContainerName=payments-worker
+EnvironmentFile=/etc/containers/systemd/payments-worker.env
+PublishPort=9090:9090
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

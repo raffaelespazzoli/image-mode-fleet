@@ -1,0 +1,45 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-vms
+  namespace: openshift-gitops
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/example-org/image-mode-fleet.git
+        revision: main
+        directories:
+          - path: vms/*/*
+  template:
+    metadata:
+      name: 'vm-{{path[1]}}-{{path.basename}}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/example-org/image-mode-fleet.git
+        targetRevision: main
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{path[1]}}'
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [CreateNamespace=true]
+---
+# Flight Control bootstrap Job (Repository + ResourceSync)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flightctl-bootstrap
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example-org/image-mode-fleet.git
+    targetRevision: main
+    path: platform/flightctl-bootstrap
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: flightctl
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

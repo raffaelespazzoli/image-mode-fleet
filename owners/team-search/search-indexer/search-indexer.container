@@ -1,0 +1,16 @@
+[Unit]
+Description=search-indexer (team-search)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/example-org/search-indexer:2.1.0
+ContainerName=search-indexer
+EnvironmentFile=/etc/containers/systemd/search-indexer.env
+PublishPort=9091:9091
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

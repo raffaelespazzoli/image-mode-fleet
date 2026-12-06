@@ -1,0 +1,38 @@
+# Argo CD PostSync hook: applies the Flight Control objects that are not Kubernetes CRDs.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flightctl-bootstrap
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: flightctl
+          # TODO: an image that contains the flightctl CLI
+          image: registry.example.com/tools/flightctl-cli:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              flightctl login "$FLIGHTCTL_API_URL" --token "$FLIGHTCTL_TOKEN"
+              flightctl apply -f /objects/
+          env:
+            - name: FLIGHTCTL_API_URL
+              value: https://flightctl.apps.example.com   # TODO
+            - name: FLIGHTCTL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: flightctl-bootstrap-token         # TODO: create via external secrets
+                  key: token
+          volumeMounts:
+            - name: objects
+              mountPath: /objects
+      volumes:
+        - name: objects
+          configMap:
+            name: flightctl-bootstrap-objects

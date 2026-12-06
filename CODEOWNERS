@@ -1,0 +1,9 @@
+# Platform/security team owns everything except owner folders and their VMs.
+*                         @example-org/platform-team
+/platform/                @example-org/platform-team
+/fleets/                  @example-org/platform-team
+/ci/                      @example-org/platform-team
+/owners/team-payments/    @example-org/team-payments
+/vms/team-payments/       @example-org/team-payments
+/owners/team-search/      @example-org/team-search
+/vms/team-search/         @example-org/team-search

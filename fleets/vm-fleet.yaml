@@ -1,0 +1,39 @@
+# The single Fleet for all VMs. ResourceSync reads this directory.
+# Every VM carries labels fleet=vm-fleet, owner=<team>, app=<app> (set at enrollment).
+apiVersion: flightctl.io/v1beta1
+kind: Fleet
+metadata:
+  name: vm-fleet
+spec:
+  selector:
+    matchLabels:
+      fleet: vm-fleet
+  rolloutPolicy:
+    defaultUpdateTimeout: 1h
+    disruptionBudget:
+      maxUnavailable: 1
+  template:
+    spec:
+      os:
+        image: quay.io/example-org/image-mode-os:2026.12.1   # keep in sync with platform/os-image/VERSION
+      config:
+        # 1) Organization-enforced configuration
+        - name: org-config
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /platform/org-config
+            mountPath: /etc/org
+        # 2) Owner configuration: Quadlets selected per VM from its own labels.
+        #    TODO: verify that gitRef.path accepts device-label templates in your version.
+        - name: owner-config
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: '/owners/{{ index .metadata.labels "owner" }}/{{ index .metadata.labels "app" }}'
+            mountPath: /etc/containers/systemd
+      hooks:
+        # Make systemd pick up new or changed owner Quadlets.
+        # TODO: verify hook schema against your Flight Control version.
+        afterUpdating:
+          - run: /usr/libexec/org/apply-quadlets.sh

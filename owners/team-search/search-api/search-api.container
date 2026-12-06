@@ -1,0 +1,16 @@
+[Unit]
+Description=search-api (team-search)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/example-org/search-api:2.1.0
+ContainerName=search-api
+EnvironmentFile=/etc/containers/systemd/search-api.env
+PublishPort=8081:8081
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

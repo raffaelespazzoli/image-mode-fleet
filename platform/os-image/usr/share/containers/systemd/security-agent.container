@@ -1,0 +1,18 @@
+[Unit]
+Description=Organization security agent
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+# TODO: replace with your security agent image
+Image=registry.example.com/security/agent:1.0.0
+ContainerName=security-agent
+EnvironmentFile=-/etc/org/security-agent.env
+Network=host
+PodmanArgs=--pid=host
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+apiVersion: flightctl.io/v1beta1
+kind: Repository
+metadata:
+  name: registry
+spec:
+  type: oci
+  registry: quay.io
+  # TODO: scheme/accessMode/credentials as needed (used by ImageBuild/ImageExport if you adopt them)

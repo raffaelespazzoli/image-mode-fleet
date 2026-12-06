@@ -1,0 +1,17 @@
+FROM quay.io/centos-bootc/centos-bootc:stream9
+
+# Flight Control agent (no enrollment config: late binding via cloud-init)
+RUN dnf -y config-manager --add-repo https://rpm.flightctl.io/flightctl-epel.repo && \
+    dnf -y install flightctl-agent && \
+    dnf -y clean all && \
+    systemctl enable flightctl-agent.service
+
+# VM guest support for OpenShift Virtualization
+RUN dnf -y install cloud-init open-vm-tools podman && \
+    dnf -y clean all && \
+    ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
+    systemctl enable vmtoolsd.service
+
+# Organization-mandated Quadlets (security agent, log forwarder) and the hook script.
+# Read-only under /usr, owners cannot remove them. Owner Quadlets land in /etc/containers/systemd.
+COPY usr/ /usr/
