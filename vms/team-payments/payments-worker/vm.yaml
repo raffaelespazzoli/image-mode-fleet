@@ -36,7 +36,7 @@ spec:
       volumes:
         - name: rootdisk
           containerDisk:
-            image: quay.io/example-org/image-mode-os-disk:2026.12.1   # first-boot disk only; upgrades go through Flight Control
+            image: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1-disk   # first-boot disk only; upgrades go through Flight Control
         - name: cloudinitdisk
           cloudInitConfigDrive:
             secretRef:

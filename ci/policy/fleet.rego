@@ -4,7 +4,7 @@ package main
 
 deny[msg] {
   input.kind == "Fleet"
-  not startswith(input.spec.template.spec.os.image, "quay.io/example-org/image-mode-os:")
+  not startswith(input.spec.template.spec.os.image, "quay.io/raffaelespazzoli/image-mode-fleet:")
   msg := sprintf("%s: OS image must come from the organization image repository", [input.metadata.name])
 }
 

@@ -45,14 +45,18 @@ spec:
               echo "Logging in to Flight Control as Job SA..."
               flightctl login "$API_URL" -k --token="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
 
-              WORK="$(mktemp -d)"
-              cp /objects/*.yaml "$WORK/"
+              BOOTSTRAP_WORK="$(mktemp -d)"
+              IMAGEBUILD_WORK="$(mktemp -d)"
+              cp /objects/*.yaml "$BOOTSTRAP_WORK/"
+              cp /imagebuild-objects/*.yaml "$IMAGEBUILD_WORK/"
 
               echo "Injecting ociAuth for ${REGISTRY_HOST} from Secret/${REGISTRY_SECRET_NAME}..."
-              python3 "$SCRIPT" "$DOCKERCONFIG" "$REGISTRY_HOST" "$WORK/repository-registry.yaml"
+              python3 "$SCRIPT" "$DOCKERCONFIG" "$REGISTRY_HOST" "$BOOTSTRAP_WORK/repository-registry.yaml"
 
-              echo "Applying bootstrap objects..."
-              flightctl apply -f "$WORK/"
+              echo "Applying bootstrap objects (Repository, ResourceSync)..."
+              flightctl apply -f "$BOOTSTRAP_WORK/"
+              echo "Applying ImageBuild and ImageExport..."
+              flightctl apply -f "$IMAGEBUILD_WORK/"
               flightctl get repositories
               echo "Bootstrap complete."
           env:
@@ -68,6 +72,9 @@ spec:
             - name: objects
               mountPath: /objects
               readOnly: true
+            - name: imagebuild-objects
+              mountPath: /imagebuild-objects
+              readOnly: true
             - name: scripts
               mountPath: /scripts
               readOnly: true
@@ -78,6 +85,9 @@ spec:
         - name: objects
           configMap:
             name: flightctl-bootstrap-objects
+        - name: imagebuild-objects
+          configMap:
+            name: flightctl-imagebuild-objects
         - name: scripts
           configMap:
             name: flightctl-bootstrap-scripts

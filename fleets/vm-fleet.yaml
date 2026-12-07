@@ -15,7 +15,7 @@ spec:
   template:
     spec:
       os:
-        image: quay.io/example-org/image-mode-os:2026.12.1   # keep in sync with platform/os-image/VERSION
+        image: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1   # keep in sync with platform/os-image/VERSION
       config:
         # 1) Organization-enforced configuration
         - name: org-config

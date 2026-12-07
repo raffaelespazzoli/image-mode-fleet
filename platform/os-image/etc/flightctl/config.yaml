@@ -1,0 +1,6 @@
+enrollment-service:
+  server: https://api.apps.etl7.ocp.rht-labs.com
+  authentication:
+    client-certificate-file: /var/run/secret/flightctl/tls.crt
+    client-key-file: /var/run/secret/flightctl/tls.key
+    ca-file: /var/run/secret/flightctl/ca.crt

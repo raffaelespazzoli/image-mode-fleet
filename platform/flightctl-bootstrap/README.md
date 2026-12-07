@@ -1,6 +1,6 @@
 # Flight Control bootstrap
 
-Applies non-CRD Flight Control objects (`Repository`, `ResourceSync`) via an Argo CD PostSync Job.
+Applies non-CRD Flight Control objects (`Repository`, `ResourceSync`, `ImageBuild`, `ImageExport`) via an Argo CD PostSync Job.
 
 ## OCI registry credentials
 

@@ -1,17 +1,11 @@
-FROM quay.io/centos-bootc/centos-bootc:stream9
+FROM quay.io/fedora/fedora-bootc:46
 
-# Flight Control agent (no enrollment config: late binding via cloud-init)
-RUN dnf -y config-manager --add-repo https://rpm.flightctl.io/flightctl-epel.repo && \
-    dnf -y install flightctl-agent && \
-    dnf -y clean all && \
-    systemctl enable flightctl-agent.service
-
-# VM guest support for OpenShift Virtualization
-RUN dnf -y install cloud-init open-vm-tools podman && \
+# Guest tools for OpenShift Virtualization (agent RPM is added by ImageBuild late binding).
+RUN dnf -y install qemu-guest-agent openssh-server cloud-init podman && \
     dnf -y clean all && \
     ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
-    systemctl enable vmtoolsd.service
+    systemctl enable qemu-guest-agent.service sshd.service
 
-# Organization-mandated Quadlets (security agent, log forwarder) and the hook script.
-# Read-only under /usr, owners cannot remove them. Owner Quadlets land in /etc/containers/systemd.
+# Virtiofs mount points for per-VM TLS material; FlightCTL config stub; fleet hook script.
+COPY etc/ /etc/
 COPY usr/ /usr/

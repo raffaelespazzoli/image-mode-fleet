@@ -1,0 +1,5 @@
+# Wrap a qcow2 from ImageExport for OpenShift Virtualization container disks.
+# Place the downloaded artifact as disk.qcow2 beside this file before building.
+# UID/GID 107 matches KubeVirt’s qemu user (spire-vault-demo / FlightCTL OCP Virt docs).
+FROM scratch
+ADD --chown=107:107 disk.qcow2 /disk/disk.qcow2

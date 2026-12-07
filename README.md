@@ -8,9 +8,11 @@ Argo CD (Kubernetes side) and Flight Control (guest OS side).
 All VMs belong to a single Flight Control fleet (`fleets/vm-fleet.yaml`). The fleet template
 delivers two things, both from this repo:
 
-1. **Organization config** (`platform/org-config/` -> `/etc/org`), the same on every VM. The
-   security agent and log forwarder Quadlets are baked into the OS image under
-   `/usr/share/containers/systemd`, so owners cannot remove them.
+1. **Organization config** (`platform/org-config/` -> `/etc/org`), the same on every VM.
+   The shared OS image is a thin Fedora 46 bootc source (`platform/os-image/`) with guest
+   tools, virtiofs mount dirs for per-VM TLS material under `/var/run/secret/{flightctl,spire}`,
+   and a FlightCTL config stub; **ImageBuild** (late binding) adds `flightctl-agent` and
+   publishes the fleet release tag to Quay. See `platform/os-image/README.md`.
 2. **Owner config** (`owners/<owner>/<app>/` -> `/etc/containers/systemd`). The path is
    templated from each device's `owner` and `app` labels, so every VM receives only its own
    Quadlets. A lifecycle hook (`/usr/libexec/org/apply-quadlets.sh`) reloads systemd and
@@ -29,7 +31,8 @@ rollout policy are managed once for all of them.
 ## Layout
 
 - `fleets/vm-fleet.yaml`: the fleet (OS image, org config, owner config, hooks, rollout policy).
-- `platform/os-image/`: bootc Containerfile, org Quadlets, hook script.
+- `platform/os-image/`: bootc source Containerfile, virtiofs layout, FlightCTL stub, disk wrap, hook script.
+- `platform/imagebuild/`: Flight Control `ImageBuild` / `ImageExport` objects (applied by bootstrap Job).
 - `platform/org-config/`: organization config files.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.
