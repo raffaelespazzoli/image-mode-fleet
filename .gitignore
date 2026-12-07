@@ -1,2 +1,4 @@
 *.swp
 .env
+platform/flightctl-bootstrap/repository-registry.credentials.yaml
+*.credentials.yaml
