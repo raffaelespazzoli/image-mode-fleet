@@ -9,10 +9,10 @@ All VMs belong to a single Flight Control fleet (`fleets/vm-fleet.yaml`). The fl
 delivers two things, both from this repo:
 
 1. **Organization config** (`platform/org-config/` -> `/etc/org`), the same on every VM.
-   The shared OS image is a thin Fedora 46 bootc source (`platform/os-image/`) with guest
-   tools, virtiofs mount dirs for per-VM TLS material under `/var/run/secret/{flightctl,spire}`,
-   and a FlightCTL config stub; **ImageBuild** (late binding) adds `flightctl-agent` and
-   publishes the fleet release tag to Quay. See `platform/os-image/README.md`.
+   The shared OS image (`platform/os-base-images/fedora/`) is Fedora 46 bootc with
+   `flightctl-agent`, guest tools, and virtiofs mount dirs under
+   `/var/run/secret/{flightctl,spire}`; agent config points at those paths (certs are not
+   baked in). Built on-cluster via Shipwright (`platform/` kustomize) or locally with podman.
 2. **Owner config** (`owners/<owner>/<app>/` -> `/etc/containers/systemd`). The path is
    templated from each device's `owner` and `app` labels, so every VM receives only its own
    Quadlets. A lifecycle hook (`/usr/libexec/org/apply-quadlets.sh`) reloads systemd and
@@ -31,8 +31,8 @@ rollout policy are managed once for all of them.
 ## Layout
 
 - `fleets/vm-fleet.yaml`: the fleet (OS image, org config, owner config, hooks, rollout policy).
-- `platform/os-image/`: bootc source Containerfile, virtiofs layout, FlightCTL stub, disk wrap, hook script.
-- `platform/imagebuild/`: Flight Control `ImageBuild` / `ImageExport` objects (applied by bootstrap Job).
+- `platform/`: top-level kustomize (`flightctl-bootstrap` + `os-base-images`).
+- `platform/os-base-images/fedora/`: Fedora bootc Containerfile (agent baked in), Shipwright Build, disk wrap.
 - `platform/org-config/`: organization config files.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.
@@ -44,7 +44,7 @@ device, set at enrollment (agent `default-labels` in the cloud-init enrollment c
 
 ## Everyday changes
 
-- Bump OS: change `platform/os-image/VERSION`, build and push the image, update the tag in `fleets/vm-fleet.yaml`.
+- Bump OS: change `platform/os-base-images/fedora/VERSION` (and Shipwright Build output tag), rebuild, update `fleets/vm-fleet.yaml`.
 - Change an app: edit files under `owners/<owner>/<app>/`.
 - New app: copy an `owners/<owner>/<app>` and `vms/<owner>/<app>` directory, rename, adjust labels.
 

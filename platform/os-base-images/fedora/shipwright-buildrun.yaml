@@ -1,0 +1,10 @@
+# Manual one-shot BuildRun (not included in kustomize — use generateName).
+#   oc -n edge-manager create -f platform/os-base-images/fedora/shipwright-buildrun.yaml
+apiVersion: shipwright.io/v1beta1
+kind: BuildRun
+metadata:
+  generateName: os-base-fedora-
+  namespace: edge-manager
+spec:
+  build:
+    name: os-base-fedora

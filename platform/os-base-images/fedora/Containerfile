@@ -1,11 +1,20 @@
 FROM quay.io/fedora/fedora-bootc:46
 
-# Guest tools for OpenShift Virtualization (agent RPM is added by ImageBuild late binding).
-RUN dnf -y install qemu-guest-agent openssh-server cloud-init podman && \
+# FlightCTL agent + guest tools for OpenShift Virtualization.
+# Enrollment certs are NOT baked in: agent config points at virtiofs mounts
+# under /var/run/secret/flightctl (see etc/flightctl/config.yaml).
+RUN (dnf -y config-manager addrepo --from-repofile=https://rpm.flightctl.io/flightctl-epel.repo || \
+     dnf -y config-manager --add-repo https://rpm.flightctl.io/flightctl-epel.repo) && \
+    dnf -y install \
+      flightctl-agent \
+      qemu-guest-agent \
+      openssh-server \
+      cloud-init \
+      podman && \
     dnf -y clean all && \
     ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
-    systemctl enable qemu-guest-agent.service sshd.service
+    systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service
 
-# Virtiofs mount points for per-VM TLS material; FlightCTL config stub; fleet hook script.
+# Virtiofs mount points for per-VM TLS material; FlightCTL config; fleet hook script.
 COPY etc/ /etc/
 COPY usr/ /usr/

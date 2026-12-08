@@ -1,9 +1,0 @@
-apiVersion: flightctl.io/v1alpha1
-kind: ImageExport
-metadata:
-  name: image-mode-fleet-export
-spec:
-  source:
-    type: imageBuild
-    imageBuildRef: image-mode-fleet-build
-  format: qcow2

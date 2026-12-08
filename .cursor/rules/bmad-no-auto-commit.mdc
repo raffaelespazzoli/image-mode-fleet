@@ -1,0 +1,17 @@
+---
+description: BMAD (bmad-build, bmad-agent-dev, bmad-build-auto) must not create git commits unless the user explicitly asks
+alwaysApply: true
+---
+
+# No automatic BMAD commits
+
+When running **bmad-build**, **bmad-agent-dev**, **bmad-build-auto**, or any BMAD workflow that would finish a build:
+
+- **Do not** create a git commit, stage-for-commit, or amend — even if a workflow step (e.g. step-05 Present or oneshot) says to commit when the tree is dirty.
+- Leave the working tree dirty after a successful build; mark the plan `built` / present the summary as usual **without** committing.
+- Only run `git commit` when the user explicitly asks to commit in the current turn (same bar as the project git safety rules).
+
+```text
+❌ BAD — finishing bmad-build Present by committing unprompted
+✅ GOOD — present summary + plan status `built`; wait for the user to ask for a commit
+```

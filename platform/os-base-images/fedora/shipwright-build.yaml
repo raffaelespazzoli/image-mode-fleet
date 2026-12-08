@@ -1,0 +1,26 @@
+# Shipwright Build for the Fedora bootc OS base image (agent baked in).
+# Push uses Secret/registry-credentials already present in edge-manager.
+apiVersion: shipwright.io/v1beta1
+kind: Build
+metadata:
+  name: os-base-fedora
+  namespace: edge-manager
+  labels:
+    app: image-mode-fleet
+    os-base: fedora
+spec:
+  source:
+    type: Git
+    git:
+      url: https://github.com/raffaelespazzoli/image-mode-fleet.git
+      revision: main
+    contextDir: platform/os-base-images/fedora
+  strategy:
+    name: buildah
+    kind: ClusterBuildStrategy
+  paramValues:
+    - name: dockerfile
+      value: Containerfile
+  output:
+    image: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1
+    pushSecret: registry-credentials

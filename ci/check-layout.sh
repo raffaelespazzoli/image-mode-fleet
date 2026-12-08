@@ -10,7 +10,7 @@ for d in owners/*/*/; do
   ls "$d"/*.container >/dev/null 2>&1 || { echo "$d has no .container file"; rc=1; }
   for f in "$d"/*.container; do
     b=$(basename "$f")
-    [ -e "platform/os-image/usr/share/containers/systemd/$b" ] && { echo "$d/$b shadows an organization unit"; rc=1; }
+    [ -e "platform/os-base-images/fedora/usr/share/containers/systemd/$b" ] && { echo "$d/$b shadows an organization unit"; rc=1; }
   done
 done
 exit $rc
