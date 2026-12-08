@@ -1,0 +1,84 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{ include "std-vm.name" . }}
+  labels:
+    {{- include "std-vm.labels" . | nindent 4 }}
+spec:
+  runStrategy: {{ .Values.vm.runStrategy }}
+  template:
+    metadata:
+      labels:
+        {{- include "std-vm.labels" . | nindent 8 }}
+    spec:
+      domain:
+        cpu:
+          cores: {{ .Values.vm.cores }}
+        memory:
+          guest: {{ .Values.vm.memory }}
+        devices:
+          disks:
+            - name: rootdisk
+              disk:
+                bus: virtio
+            - name: cloudinitdisk
+              disk:
+                bus: virtio
+          filesystems:
+            {{- if .Values.flightctl.enabled }}
+            - name: flightctl
+              virtiofs: {}
+            {{- end }}
+            {{- if .Values.spire.enabled }}
+            - name: spire
+              virtiofs: {}
+            {{- end }}
+          interfaces:
+            - name: default
+              masquerade: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: rootdisk
+          containerDisk:
+            image: {{ .Values.image.containerDisk | quote }}
+        - name: cloudinitdisk
+          cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              # Mount virtiofs Secrets at the paths baked into the OS image.
+              # Rewrite flightctl config with the same PEM paths plus default-labels.
+              bootcmd:
+                {{- if .Values.flightctl.enabled }}
+                - mkdir -p /var/run/secret/flightctl
+                - mount -t virtiofs flightctl /var/run/secret/flightctl || true
+                {{- end }}
+                {{- if .Values.spire.enabled }}
+                - mkdir -p /var/run/secret/spire
+                - mount -t virtiofs spire /var/run/secret/spire || true
+                {{- end }}
+              write_files:
+                - path: /etc/flightctl/config.yaml
+                  permissions: "0600"
+                  content: |
+                    enrollment-service:
+                      server: {{ .Values.flightctl.apiUrl }}
+                      authentication:
+                        client-certificate-file: /var/run/secret/flightctl/tls.crt
+                        client-key-file: /var/run/secret/flightctl/tls.key
+                        ca-file: /var/run/secret/flightctl/ca.crt
+                    default-labels:
+                      fleet: {{ .Values.fleet }}
+                      owner: {{ include "std-vm.owner" . }}
+                      app: {{ include "std-vm.app" . }}
+        {{- if .Values.flightctl.enabled }}
+        - name: flightctl
+          secret:
+            secretName: {{ include "std-vm.flightctlSecretName" . }}
+        {{- end }}
+        {{- if .Values.spire.enabled }}
+        - name: spire
+          secret:
+            secretName: {{ include "std-vm.spireSecretName" . }}
+        {{- end }}

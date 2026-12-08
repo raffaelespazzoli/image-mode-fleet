@@ -1,0 +1,112 @@
+{{- if .Values.flightctl.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "std-vm.name" . }}-flightctl-enrollment
+  labels:
+    {{- include "std-vm.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "std-vm.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "std-vm.name" . }}-flightctl-enrollment
+      containers:
+        - name: flightctl-enrollment
+          image: {{ .Values.flightctl.image | quote }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+
+              API_URL="${FLIGHTCTL_API_URL:?}"
+              ARTIFACTS_URL="${FLIGHTCTL_CLI_ARTIFACTS_URL:?}"
+              SECRET_NAME="${SECRET_NAME:?}"
+              CSR_NAME="${CSR_NAME:?}"
+              EXPIRATION="${EXPIRATION:?}"
+
+              # Skip if a previous run already wrote enrollment material.
+              if kubectl get secret "$SECRET_NAME" >/dev/null 2>&1; then
+                EXISTING="$(kubectl get secret "$SECRET_NAME" -o jsonpath='{.data.tls\.crt}' 2>/dev/null || true)"
+                if [[ -n "$EXISTING" ]]; then
+                  echo "Secret/${SECRET_NAME} already has tls.crt; skipping enrollment request"
+                  exit 0
+                fi
+              fi
+
+              echo "Fetching flightctl CLI from ${ARTIFACTS_URL}..."
+              ARTIFACT_TGZ="/tmp/flightctl-linux-amd64.tar.gz"
+              curl -fLsk "${ARTIFACTS_URL}/amd64/linux/flightctl-linux-amd64.tar.gz" -o "$ARTIFACT_TGZ"
+              tar -xzf "$ARTIFACT_TGZ" -C /tmp flightctl
+              chmod +x /tmp/flightctl
+              flightctl() { /tmp/flightctl "$@"; }
+
+              echo "Logging in to Flight Control..."
+              flightctl login "$API_URL" -k --token="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
+
+              OUT="$(mktemp -d)"
+              echo "Requesting enrollment certificate (signer=enrollment, name=${CSR_NAME})..."
+              flightctl certificate request \
+                --signer=enrollment \
+                --name="$CSR_NAME" \
+                --expiration="$EXPIRATION" \
+                --output=reference \
+                --output-dir="$OUT"
+
+              CA="$OUT/ca.crt"
+              # Prefer non-CA leaf; fall back to any *.crt if naming differs by CLI version.
+              CRT="$(find "$OUT" -maxdepth 1 -type f -name '*.crt' ! -name 'ca.crt' | head -n1)"
+              KEY="$(find "$OUT" -maxdepth 1 -type f -name '*.key' | head -n1)"
+              if [[ -z "$CRT" || -z "$KEY" || ! -f "$CA" ]]; then
+                echo "ERROR: expected cert/key/ca under $OUT; got:" >&2
+                ls -la "$OUT" >&2
+                exit 1
+              fi
+
+              echo "Writing Secret/${SECRET_NAME} (tls.crt, tls.key, ca.crt)..."
+              kubectl create secret generic "$SECRET_NAME" \
+                --from-file=tls.crt="$CRT" \
+                --from-file=tls.key="$KEY" \
+                --from-file=ca.crt="$CA" \
+                --dry-run=client -o yaml \
+              | kubectl label --local -f - \
+                  app.kubernetes.io/name=std-vm \
+                  app.kubernetes.io/instance="${VM_NAME}" \
+                  fleet="${FLEET}" \
+                  owner="${OWNER}" \
+                  app="${APP}" \
+                  --overwrite -o yaml \
+              | kubectl annotate --local -f - \
+                  flightctl.io/enrollment=ready \
+                  --overwrite -o yaml \
+              | kubectl apply -f -
+
+              echo "Enrollment material ready."
+          env:
+            - name: HOME
+              value: /tmp
+            - name: FLIGHTCTL_API_URL
+              value: {{ .Values.flightctl.apiUrl | quote }}
+            - name: FLIGHTCTL_CLI_ARTIFACTS_URL
+              value: {{ .Values.flightctl.cliArtifactsUrl | quote }}
+            - name: SECRET_NAME
+              value: {{ include "std-vm.flightctlSecretName" . | quote }}
+            - name: CSR_NAME
+              value: {{ include "std-vm.name" . | quote }}
+            - name: EXPIRATION
+              value: {{ .Values.flightctl.expiration | quote }}
+            - name: VM_NAME
+              value: {{ include "std-vm.name" . | quote }}
+            - name: FLEET
+              value: {{ .Values.fleet | quote }}
+            - name: OWNER
+              value: {{ include "std-vm.owner" . | quote }}
+            - name: APP
+              value: {{ include "std-vm.app" . | quote }}
+{{- end }}

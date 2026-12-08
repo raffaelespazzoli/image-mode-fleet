@@ -1,0 +1,21 @@
+{{- if .Values.spire.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "std-vm.spireSecretName" . }}
+  labels:
+    {{- include "std-vm.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "std-vm.spireSecretName" . }}
+  duration: {{ .Values.spire.duration }}
+  renewBefore: {{ .Values.spire.renewBefore }}
+  commonName: {{ include "std-vm.spireCommonName" . | quote }}
+  usages:
+    - digital signature
+    - key encipherment
+    - client auth
+  issuerRef:
+    name: {{ .Values.spire.issuerName }}
+    kind: {{ .Values.spire.issuerKind }}
+    group: {{ .Values.spire.issuerGroup }}
+{{- end }}

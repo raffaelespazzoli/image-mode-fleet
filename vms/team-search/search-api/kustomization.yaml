@@ -1,5 +1,14 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - vm.yaml
-  - enrollment-secret.yaml
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: search-api-01
+    namespace: team-search
+    valuesInline:
+      name: search-api-01
+      owner: team-search
+      app: search-api

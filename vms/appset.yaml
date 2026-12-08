@@ -1,3 +1,7 @@
+# Each generated Application runs `kustomize build` on vms/<owner>/<app>, which
+# inflates .chart/std-vm via helmCharts. The Argo CD instance must set:
+#   kustomizeBuildOptions: --enable-helm --load-restrictor LoadRestrictionsNone
+# (OpenShift GitOps: ArgoCD.spec.kustomizeBuildOptions).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -6,40 +10,42 @@ metadata:
 spec:
   generators:
     - git:
-        repoURL: https://github.com/example-org/image-mode-fleet.git
+        repoURL: https://github.com/raffaelespazzoli/image-mode-fleet.git
         revision: main
         directories:
+          # Only per-VM overlays (kustomization + std-vm values). Skips vms/ itself.
           - path: vms/*/*
   template:
     metadata:
       name: 'vm-{{path[1]}}-{{path.basename}}'
+      annotations:
+        # Refresh when the VM overlay or the shared std-vm chart changes.
+        argocd.argoproj.io/manifest-generate-paths: .;../../../.chart/std-vm
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
     spec:
-      project: default
+      project: image-mode-fleet
       source:
-        repoURL: https://github.com/example-org/image-mode-fleet.git
+        repoURL: https://github.com/raffaelespazzoli/image-mode-fleet.git
         targetRevision: main
         path: '{{path}}'
       destination:
         server: https://kubernetes.default.svc
         namespace: '{{path[1]}}'
       syncPolicy:
-        automated: { prune: true, selfHeal: true }
-        syncOptions: [CreateNamespace=true]
----
-# Flight Control bootstrap Job (Repository + ResourceSync)
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: flightctl-bootstrap
-  namespace: openshift-gitops
-spec:
-  project: default
-  source:
-    repoURL: https://github.com/example-org/image-mode-fleet.git
-    targetRevision: main
-    path: platform/flightctl-bootstrap
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: flightctl
-  syncPolicy:
-    automated: { prune: true, selfHeal: true }
+        automated:
+          selfHeal: true
+        retry:
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 10m
+          limit: -1
+        syncOptions:
+          - ApplyOutOfSyncOnly=true
+          - PrunePropagationPolicy=foreground
+          - PruneLast=true
+          - ServerSideApply=true
+          - FailOnSharedResource=true
+          - RespectIgnoreDifferences=true
+          - CreateNamespace=true

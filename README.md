@@ -25,7 +25,8 @@ rollout policy are managed once for all of them.
 
 | Flow | Reads | Manages |
 |------|-------|---------|
-| Argo CD | `vms/`, `platform/flightctl-bootstrap/` | KubeVirt VMs, disks, NICs, enrollment secret, Flight Control `Repository` + `ResourceSync` (bootstrap Job) |
+| Argo CD | `vms/` (via `.chart/std-vm`), `platform/flightctl-bootstrap/` | KubeVirt VMs, SPIRE Certificate, FlightCTL enrollment Job/Secret, Flight Control `Repository` + `ResourceSync` (bootstrap Job) |
+
 | Flight Control `ResourceSync` | `fleets/` | The single `Fleet` |
 
 ## Layout
@@ -36,8 +37,10 @@ rollout policy are managed once for all of them.
 - `platform/org-config/`: organization config files.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.
-- `vms/<owner>/<app>/`: KubeVirt VM manifests (Argo CD ApplicationSet in `vms/appset.yaml`).
+- `.chart/std-vm/`: Helm chart that renders the VirtualMachine, SPIRE `Certificate`, and FlightCTL enrollment Job/Secret.
+- `vms/`: deploys `appset.yaml` (ApplicationSet `fleet-vms`); each `vms/<owner>/<app>/` is a thin kustomize wrapper that invokes `std-vm` with per-VM values.
 - `ci/`: layout checks and conftest policy.
+
 
 Each VM needs labels `fleet=vm-fleet`, `owner=<owner>`, `app=<app>` on the Flight Control
 device, set at enrollment (agent `default-labels` in the cloud-init enrollment config).
@@ -46,11 +49,17 @@ device, set at enrollment (agent `default-labels` in the cloud-init enrollment c
 
 - Bump OS: change `platform/os-base-images/fedora/VERSION` (and Shipwright Build output tag), rebuild, update `fleets/vm-fleet.yaml`.
 - Change an app: edit files under `owners/<owner>/<app>/`.
-- New app: copy an `owners/<owner>/<app>` and `vms/<owner>/<app>` directory, rename, adjust labels.
+- New app: copy an `owners/<owner>/<app>` and `vms/<owner>/<app>` directory, rename, and set `name` / `owner` / `app` in the VM kustomization `valuesInline`.
+
 
 ## Caveats
 
+- Argo CD kustomize must render the shared chart with
+  `kustomize.buildOptions: --enable-helm --load-restrictor LoadRestrictionsNone`
+  so `vms/*/*/kustomization.yaml` can reach `.chart/std-vm`.
+
 - Flight Control resolves the Git branch to a commit when it creates a template version, so any
+
   commit to `main` (including an owner change) is rolled out under the fleet's rollout policy to
   every device. Consider pinning `targetRevision` to a tag for platform changes.
 - Owners' units are applied with a fleet-wide hook that restarts all owner Quadlet services on

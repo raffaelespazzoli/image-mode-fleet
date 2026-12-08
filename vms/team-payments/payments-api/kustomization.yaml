@@ -1,5 +1,14 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - vm.yaml
-  - enrollment-secret.yaml
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: payments-api-01
+    namespace: team-payments
+    valuesInline:
+      name: payments-api-01
+      owner: team-payments
+      app: payments-api

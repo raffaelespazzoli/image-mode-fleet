@@ -1,0 +1,6 @@
+apiVersion: v2
+name: std-vm
+description: Standard image-mode VM with SPIRE x509pop Certificate and FlightCTL enrollment Job
+type: application
+version: 0.1.0
+appVersion: "2026.12.1"

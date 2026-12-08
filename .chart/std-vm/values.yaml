@@ -1,0 +1,35 @@
+# Required per release (set in vms/<owner>/<app>/ kustomization valuesInline).
+name: ""
+owner: ""
+app: ""
+
+fleet: vm-fleet
+
+image:
+  # First-boot containerDisk only; OS upgrades go through Flight Control.
+  containerDisk: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1-disk
+
+vm:
+  cores: 2
+  memory: 4Gi
+  runStrategy: RerunOnFailure
+
+spire:
+  enabled: true
+  issuerName: spire-root-ca-issuer
+  issuerKind: ClusterIssuer
+  issuerGroup: cert-manager.io
+  duration: 8760h
+  renewBefore: 720h
+  # Defaults: <name>-spire-bootstrap / <name>.<owner>
+  secretName: ""
+  commonName: ""
+
+flightctl:
+  enabled: true
+  apiUrl: https://api.apps.etl7.ocp.rht-labs.com
+  cliArtifactsUrl: https://cli-artifacts.apps.etl7.ocp.rht-labs.com
+  expiration: 365d
+  image: registry.redhat.io/openshift4/ose-cli:latest
+  # Defaults: <name>-flightctl-enrollment
+  secretName: ""
