@@ -1,6 +1,6 @@
 # Shipwright Build for the Fedora bootc OS base image (agent baked in).
 # Push uses Secret/registry-credentials already present in edge-manager.
-apiVersion: shipwright.io/v1alpha1
+apiVersion: operator.fshipwright.io/v1alpha1
 kind: ShipwrightBuild
 metadata:
   name: os-base-fedora
