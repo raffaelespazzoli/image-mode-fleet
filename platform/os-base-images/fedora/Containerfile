@@ -3,8 +3,13 @@ FROM quay.io/fedora/fedora-bootc:46
 # FlightCTL agent + guest tools for OpenShift Virtualization.
 # Enrollment certs are NOT baked in: agent config points at virtiofs mounts
 # under /var/run/secret/flightctl (see etc/flightctl/config.yaml).
-RUN (dnf -y config-manager addrepo --from-repofile=https://rpm.flightctl.io/flightctl-epel.repo || \
-     dnf -y config-manager --add-repo https://rpm.flightctl.io/flightctl-epel.repo) && \
+#
+# Fedora 46 dnf5 has no config-manager plugin in the bootc image — drop the
+# .repo file directly. rpm.flightctl.io currently publishes Fedora packages
+# through 44 only; pin that releasever so flightctl-agent resolves on :46.
+RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
+      https://rpm.flightctl.io/flightctl-fedora.repo && \
+    sed -i 's|\$releasever|44|g' /etc/yum.repos.d/flightctl.repo && \
     dnf -y install \
       flightctl-agent \
       qemu-guest-agent \
