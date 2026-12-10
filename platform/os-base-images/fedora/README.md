@@ -14,7 +14,7 @@ podman push "${IMG}"
 
 ## OpenShift (Shipwright)
 
-The `Build` CR `os-base-fedora` is applied via `platform/` kustomize. It pushes with
+The `Build` CR `os-base-fedora` is applied by Argo Application `platform-os-base-images`. It pushes with
 Secret **`registry-credentials`** in `edge-manager` (same secret the FlightCTL bootstrap Job uses).
 
 Once per cluster / secret (Shipwright requirement):
@@ -33,7 +33,14 @@ oc -n edge-manager get buildrun -w
 
 Keep `fleets/vm-fleet.yaml` `os.image` on the same tag as `VERSION` / Build output.
 
-## Container disk
+## Golden root disk
+
+`golden-image.yaml` has the bootc-volume-populator turn `:latest` into PVC
+`image-mode-fleet-fedora-NN` in `openshift-virtualization-os-images`, and points
+`DataSource/image-mode-fleet-fedora` at it. `std-vm` VMs clone that DataSource. To refresh,
+bump `NN` (BootcImage, PVC, and DataSource `pvc.name`).
+
+## Container disk (manual, optional)
 
 Convert bootc → qcow2 with `bootc-image-builder`, then:
 

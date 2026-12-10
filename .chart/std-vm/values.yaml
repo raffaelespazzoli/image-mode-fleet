@@ -6,8 +6,16 @@ app: ""
 fleet: vm-fleet
 
 image:
-  # First-boot containerDisk only; OS upgrades go through Flight Control.
-  containerDisk: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1-disk
+  # First-boot root disk cloned from the golden DataSource (platform/os-base-images);
+  # OS upgrades go through Flight Control.
+  dataSource:
+    name: image-mode-fleet-fedora
+    namespace: openshift-virtualization-os-images
+  # Must be >= the golden PVC size.
+  rootDiskSize: 20Gi
+  storageClassName: ontap-san
+  volumeMode: Block
+  accessMode: ReadWriteMany
 
 vm:
   cores: 2

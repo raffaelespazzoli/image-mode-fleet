@@ -22,5 +22,5 @@ spec:
     - name: dockerfile
       value: Containerfile
   output:
-    image: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1
+    image: quay.io/raffaelespazzoli/image-mode-fleet:latest
     pushSecret: registry-credentials

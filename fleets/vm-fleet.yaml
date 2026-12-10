@@ -3,11 +3,11 @@
 apiVersion: flightctl.io/v1beta1
 kind: Fleet
 metadata:
-  name: vm-fleet
+  name: vm-fleet-demo
 spec:
   selector:
     matchLabels:
-      fleet: vm-fleet
+      fleet: vm-fleet-demo
   rolloutPolicy:
     defaultUpdateTimeout: 1h
     disruptionBudget:
@@ -15,14 +15,14 @@ spec:
   template:
     spec:
       os:
-        image: quay.io/raffaelespazzoli/image-mode-fleet:2026.12.1   # keep in sync with platform/os-base-images/fedora/VERSION
+        image: quay.io/raffaelespazzoli/image-mode-fleet:latest  # keep in sync with platform/os-base-images/fedora/VERSION
       config:
         # 1) Organization-enforced configuration
         - name: org-config
           gitRef:
             repository: fleet-config
             targetRevision: main
-            path: /platform/org-config
+            path: /fleets/org-config/{{ index .metadata.labels "fleet" }}
             mountPath: /etc/org
         # 2) Owner configuration: Quadlets selected per VM from its own labels.
         #    TODO: verify that gitRef.path accepts device-label templates in your version.

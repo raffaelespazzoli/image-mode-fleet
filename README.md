@@ -12,7 +12,8 @@ delivers two things, both from this repo:
    The shared OS image (`platform/os-base-images/fedora/`) is Fedora 46 bootc with
    `flightctl-agent`, guest tools, and virtiofs mount dirs under
    `/var/run/secret/{flightctl,spire}`; agent config points at those paths (certs are not
-   baked in). Built on-cluster via Shipwright (`platform/` kustomize) or locally with podman.
+   baked in). Built on-cluster via Shipwright or locally with podman; the bootc-volume-populator
+   turns it into the golden root-disk `DataSource` that VMs clone.
 2. **Owner config** (`owners/<owner>/<app>/` -> `/etc/containers/systemd`). The path is
    templated from each device's `owner` and `app` labels, so every VM receives only its own
    Quadlets. A lifecycle hook (`/usr/libexec/org/apply-quadlets.sh`) reloads systemd and
@@ -25,15 +26,15 @@ rollout policy are managed once for all of them.
 
 | Flow | Reads | Manages |
 |------|-------|---------|
-| Argo CD | `vms/` (via `.chart/std-vm`), `platform/flightctl-bootstrap/` | KubeVirt VMs, SPIRE Certificate, FlightCTL enrollment Job (writes enrollment Secret), Flight Control `Repository` + `ResourceSync` (bootstrap Job) |
+| Argo CD | `vms/` (via `.chart/std-vm`), `platform/*` (ApplicationSet `platform`) | KubeVirt VMs, SPIRE Certificate, FlightCTL enrollment Job (writes enrollment Secret), Flight Control `Repository` + `ResourceSync` (bootstrap Job), OS image build + golden root-disk `DataSource` |
 
 | Flight Control `ResourceSync` | `fleets/` | The single `Fleet` |
 
 ## Layout
 
 - `fleets/vm-fleet.yaml`: the fleet (OS image, org config, owner config, hooks, rollout policy).
-- `platform/`: top-level kustomize (`flightctl-bootstrap` + `os-base-images`).
-- `platform/os-base-images/fedora/`: Fedora bootc Containerfile (agent baked in), Shipwright Build, disk wrap.
+- `platform/`: deploys `appset.yaml` (ApplicationSet `platform`), one Application `platform-<folder>` per subfolder.
+- `platform/os-base-images/fedora/`: Fedora bootc Containerfile (agent baked in), Shipwright Build, golden-image `BootcImage`/PVC/`DataSource`.
 - `platform/org-config/`: organization config files.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.

@@ -1,5 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: edge-manager
+# No kustomize namespace: Shipwright lives in edge-manager, the golden image in
+# openshift-virtualization-os-images (each manifest sets its own namespace).
 resources:
   - shipwright-build.yaml
+  - golden-image.yaml

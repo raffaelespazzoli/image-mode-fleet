@@ -6,6 +6,22 @@ metadata:
     {{- include "std-vm.labels" . | nindent 4 }}
 spec:
   runStrategy: {{ .Values.vm.runStrategy }}
+  dataVolumeTemplates:
+    - metadata:
+        name: {{ include "std-vm.name" . }}-rootdisk
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: {{ .Values.image.dataSource.name }}
+          namespace: {{ .Values.image.dataSource.namespace }}
+        storage:
+          storageClassName: {{ .Values.image.storageClassName }}
+          volumeMode: {{ .Values.image.volumeMode }}
+          accessModes:
+            - {{ .Values.image.accessMode }}
+          resources:
+            requests:
+              storage: {{ .Values.image.rootDiskSize }}
   template:
     metadata:
       labels:
@@ -41,8 +57,8 @@ spec:
           pod: {}
       volumes:
         - name: rootdisk
-          containerDisk:
-            image: {{ .Values.image.containerDisk | quote }}
+          dataVolume:
+            name: {{ include "std-vm.name" . }}-rootdisk
         - name: cloudinitdisk
           cloudInitNoCloud:
             userData: |

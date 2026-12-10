@@ -1,0 +1,40 @@
+# One Application per platform/<component>/ folder (flightctl-bootstrap, os-base-images, ...).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform
+  namespace: openshift-gitops
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/raffaelespazzoli/image-mode-fleet.git
+        revision: main
+        directories:
+          - path: platform/*
+  template:
+    metadata:
+      name: 'platform-{{path.basename}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: image-mode-fleet
+      source:
+        repoURL: https://github.com/raffaelespazzoli/image-mode-fleet.git
+        targetRevision: main
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: edge-manager
+      syncPolicy:
+        automated:
+          selfHeal: true
+        retry:
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 10m
+          limit: -1
+        syncOptions:
+          - ApplyOutOfSyncOnly=true
+          - ServerSideApply=true
+          - RespectIgnoreDifferences=true

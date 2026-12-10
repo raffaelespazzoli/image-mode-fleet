@@ -1,0 +1,41 @@
+# Golden root disk for std-vm VMs, populated from the bootc image by the
+# bootc-volume-populator (converter mode on etl7, storage class ontap-san).
+# VMs clone it through DataSource/image-mode-fleet-fedora (dataVolumeTemplates.sourceRef).
+#
+# A populated PVC never refreshes. To pick up a newer :latest, bump the -NN suffix on the
+# BootcImage + PVC names and on the DataSource pvc reference; the old PVC is pruned.
+apiVersion: bootc-volume-populator.redhat-cop.com/v1alpha1
+kind: BootcImage
+metadata:
+  name: image-mode-fleet-fedora-01
+  namespace: openshift-virtualization-os-images
+spec:
+  image: quay.io/raffaelespazzoli/image-mode-fleet:latest
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: image-mode-fleet-fedora-01
+  namespace: openshift-virtualization-os-images
+spec:
+  storageClassName: ontap-san
+  volumeMode: Block
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 20Gi
+  dataSourceRef:
+    apiGroup: bootc-volume-populator.redhat-cop.com
+    kind: BootcImage
+    name: image-mode-fleet-fedora-01
+---
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataSource
+metadata:
+  name: image-mode-fleet-fedora
+  namespace: openshift-virtualization-os-images
+spec:
+  source:
+    pvc:
+      name: image-mode-fleet-fedora-01
+      namespace: openshift-virtualization-os-images
