@@ -11,7 +11,7 @@ metadata:
     argocd.argoproj.io/hook-weight: "0"
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  backoffLimit: 3
+  backoffLimit: 1
   template:
     metadata:
       labels:
@@ -36,10 +36,14 @@ spec:
               # Skip if a previous run already wrote enrollment material.
               if kubectl get secret "$SECRET_NAME" >/dev/null 2>&1; then
                 EXISTING="$(kubectl get secret "$SECRET_NAME" -o jsonpath='{.data.tls\.crt}' 2>/dev/null || true)"
-                if [[ -n "$EXISTING" ]]; then
+                TYPE="$(kubectl get secret "$SECRET_NAME" -o jsonpath='{.type}' 2>/dev/null || true)"
+                if [[ -n "$EXISTING" && "$TYPE" == "kubernetes.io/tls" ]]; then
                   echo "Secret/${SECRET_NAME} already has tls.crt; skipping enrollment request"
                   exit 0
                 fi
+                # Secret type is immutable; drop stale placeholders (e.g. old empty Opaque).
+                echo "Deleting stale Secret/${SECRET_NAME} (type=${TYPE:-unknown})"
+                kubectl delete secret "$SECRET_NAME" --wait=true
               fi
 
               echo "Fetching flightctl CLI from ${ARTIFACTS_URL}..."
@@ -49,8 +53,23 @@ spec:
               chmod +x /tmp/flightctl
               flightctl() { /tmp/flightctl "$@"; }
 
+              # RHEM rate-limits logins (default 20/h per client); every failed pod restart
+              # costs one, so wait out 429s here instead of crash-looping.
               echo "Logging in to Flight Control..."
-              flightctl login "$API_URL" -k --token="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
+              DELAY=60
+              for attempt in $(seq 1 {{ .Values.flightctl.loginAttempts }}); do
+                if LOGIN_OUT="$(flightctl login "$API_URL" -k --token="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" 2>&1)"; then
+                  echo "$LOGIN_OUT"
+                  break
+                fi
+                echo "$LOGIN_OUT" >&2
+                if ! grep -q '429' <<<"$LOGIN_OUT" || [[ "$attempt" -eq {{ .Values.flightctl.loginAttempts }} ]]; then
+                  exit 1
+                fi
+                echo "Login rate-limited; retrying in ${DELAY}s (attempt ${attempt})..." >&2
+                sleep "$DELAY"
+                DELAY=$(( DELAY * 2 > 900 ? 900 : DELAY * 2 ))
+              done
 
               OUT="$(mktemp -d)"
               echo "Requesting enrollment certificate (signer=enrollment, name=${CSR_NAME})..."

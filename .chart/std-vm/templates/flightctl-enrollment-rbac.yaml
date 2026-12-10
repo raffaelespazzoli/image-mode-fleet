@@ -24,7 +24,7 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: [{{ include "std-vm.flightctlSecretName" . | quote }}]
-    verbs: ["get", "update", "patch"]
+    verbs: ["get", "update", "patch", "delete"]
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create"]

@@ -31,6 +31,8 @@ flightctl:
   cliArtifactsUrl: https://cli-artifacts.apps.etl7.ocp.rht-labs.com
   expiration: 365d
   image: registry.redhat.io/openshift4/ose-cli:latest
+  # In-pod login retries on HTTP 429 (backoff 60s doubling, capped at 15m).
+  loginAttempts: 8
   # Defaults: <name>-flightctl-enrollment (created by the enrollment Job, not a placeholder).
   secretName: ""
   # OpenShift org namespace (labeled io.flightctl/instance=...) and roles required for login.
