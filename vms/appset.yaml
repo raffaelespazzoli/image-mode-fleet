@@ -32,12 +32,14 @@ spec:
       destination:
         server: https://kubernetes.default.svc
         namespace: '{{path[1]}}'
-      # KubeVirt assigns a MAC to each interface after creation.
+      # KubeVirt assigns a MAC to each interface after creation; start/stop (virtctl,
+      # console) rewrites runStrategy, so selfHeal must not revert it.
       ignoreDifferences:
         - group: kubevirt.io
           kind: VirtualMachine
           jqPathExpressions:
             - .spec.template.spec.domain.devices.interfaces[]?.macAddress
+            - .spec.runStrategy
       syncPolicy:
         automated:
           selfHeal: true

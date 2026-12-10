@@ -7,11 +7,15 @@ FROM quay.io/fedora/fedora-bootc:46
 # Fedora 46 dnf5 has no config-manager plugin in the bootc image — drop the
 # .repo file directly. rpm.flightctl.io currently publishes Fedora packages
 # through 44 only; pin that releasever so flightctl-agent resolves on :46.
+#
+# Keep the agent on the RHEM server version (flightctl-api 1.3.2 on etl7): a newer
+# agent's EnrollmentRequest fails the 1.3.2 schema (HTTP 400) and never enrolls.
+ARG FLIGHTCTL_AGENT_VERSION=1.3.2
 RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
       https://rpm.flightctl.io/flightctl-fedora.repo && \
     sed -i 's|\$releasever|44|g' /etc/yum.repos.d/flightctl.repo && \
     dnf -y install \
-      flightctl-agent \
+      "flightctl-agent-${FLIGHTCTL_AGENT_VERSION}" \
       qemu-guest-agent \
       openssh-server \
       cloud-init \
