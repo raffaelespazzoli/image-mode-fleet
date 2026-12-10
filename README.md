@@ -25,7 +25,7 @@ rollout policy are managed once for all of them.
 
 | Flow | Reads | Manages |
 |------|-------|---------|
-| Argo CD | `vms/` (via `.chart/std-vm`), `platform/flightctl-bootstrap/` | KubeVirt VMs, SPIRE Certificate, FlightCTL enrollment Job/Secret, Flight Control `Repository` + `ResourceSync` (bootstrap Job) |
+| Argo CD | `vms/` (via `.chart/std-vm`), `platform/flightctl-bootstrap/` | KubeVirt VMs, SPIRE Certificate, FlightCTL enrollment Job (writes enrollment Secret), Flight Control `Repository` + `ResourceSync` (bootstrap Job) |
 
 | Flight Control `ResourceSync` | `fleets/` | The single `Fleet` |
 
@@ -37,7 +37,7 @@ rollout policy are managed once for all of them.
 - `platform/org-config/`: organization config files.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.
-- `.chart/std-vm/`: Helm chart that renders the VirtualMachine, SPIRE `Certificate`, and FlightCTL enrollment Job/Secret.
+- `.chart/std-vm/`: Helm chart that renders the VirtualMachine, SPIRE `Certificate`, and FlightCTL enrollment Job (Job creates the virtiofs Secret; no empty placeholder).
 - `vms/`: deploys `appset.yaml` (ApplicationSet `fleet-vms`); each `vms/<owner>/<app>/` is a thin kustomize wrapper that invokes `std-vm` with per-VM values.
 - `ci/`: layout checks and conftest policy.
 

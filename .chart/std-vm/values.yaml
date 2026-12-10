@@ -31,5 +31,9 @@ flightctl:
   cliArtifactsUrl: https://cli-artifacts.apps.etl7.ocp.rht-labs.com
   expiration: 365d
   image: registry.redhat.io/openshift4/ose-cli:latest
-  # Defaults: <name>-flightctl-enrollment
+  # Defaults: <name>-flightctl-enrollment (created by the enrollment Job, not a placeholder).
   secretName: ""
+  # OpenShift org namespace (labeled io.flightctl/instance=...) and roles required for login.
+  orgNamespace: edge-manager
+  orgViewClusterRole: view
+  orgAdminClusterRole: flightctl-admin-edge-manager

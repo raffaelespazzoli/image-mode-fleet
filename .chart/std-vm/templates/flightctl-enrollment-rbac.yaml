@@ -5,6 +5,10 @@ metadata:
   name: {{ include "std-vm.name" . }}-flightctl-enrollment
   labels:
     {{- include "std-vm.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-5"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -12,6 +16,10 @@ metadata:
   name: {{ include "std-vm.name" . }}-flightctl-enrollment
   labels:
     {{- include "std-vm.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-5"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
@@ -27,6 +35,10 @@ metadata:
   name: {{ include "std-vm.name" . }}-flightctl-enrollment
   labels:
     {{- include "std-vm.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-5"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -34,4 +46,47 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ include "std-vm.name" . }}-flightctl-enrollment
+---
+# OpenShift-auth FlightCTL maps orgs from namespaces labeled io.flightctl/instance
+# (here: edge-manager). The enrollment SA must hold view + a flightctl-* role THERE
+# or login returns "You do not have access to any organizations."
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "std-vm.name" . }}-flightctl-enrollment-org-view
+  namespace: {{ .Values.flightctl.orgNamespace }}
+  labels:
+    {{- include "std-vm.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-5"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Values.flightctl.orgViewClusterRole }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "std-vm.name" . }}-flightctl-enrollment
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "std-vm.name" . }}-flightctl-enrollment-org-admin
+  namespace: {{ .Values.flightctl.orgNamespace }}
+  labels:
+    {{- include "std-vm.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-5"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Values.flightctl.orgAdminClusterRole }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "std-vm.name" . }}-flightctl-enrollment
+    namespace: {{ .Release.Namespace }}
 {{- end }}
