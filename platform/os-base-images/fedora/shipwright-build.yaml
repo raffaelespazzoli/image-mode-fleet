@@ -16,8 +16,8 @@ spec:
       revision: main
     contextDir: platform/os-base-images/fedora
   strategy:
-    name: buildah
-    kind: ClusterBuildStrategy
+    name: buildah-bootc
+    kind: BuildStrategy
   paramValues:
     - name: dockerfile
       value: Containerfile

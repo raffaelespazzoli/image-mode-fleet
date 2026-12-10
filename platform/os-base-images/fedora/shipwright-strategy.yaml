@@ -1,0 +1,373 @@
+# Copy of ClusterBuildStrategy/buildah (openshift-builds) with more memory for the
+# multi-GB bootc base: vfs storage + 2Gi limit OOM-kills the base image pull.
+apiVersion: shipwright.io/v1beta1
+kind: BuildStrategy
+metadata:
+  name: buildah-bootc
+  namespace: edge-manager
+spec:
+  parameters:
+  - defaults: []
+    description: The values for the args in the Dockerfile. Values must be in the format KEY=VALUE.
+    name: build-args
+    type: array
+  - defaults: []
+    description: Environment variables to set in every stage of the build, visible to RUN instructions and kept in the output image. Values must be in the format KEY=VALUE, or a bare NAME whose value is taken from the Build's spec.env.
+    name: build-env
+    type: array
+  - defaults: []
+    description: The registries that need to block pull access.
+    name: registries-block
+    type: array
+  - defaults: []
+    description: The fully-qualified name of insecure registries. An insecure registry is one that does not have a valid SSL certificate or only supports HTTP.
+    name: registries-insecure
+    type: array
+  - defaults:
+    - registry.redhat.io
+    - quay.io
+    description: The registries for searching short name images such as `golang:latest`.
+    name: registries-search
+    type: array
+  - default: ''
+    description: Image name used to replace the value in the last FROM instruction in the Dockerfile.
+    name: runtime-stage-from
+    type: string
+  - default: Dockerfile
+    description: The path to the Dockerfile to be used for building the image.
+    name: dockerfile
+    type: string
+  - default: vfs
+    description: The storage driver to use, such as 'overlay' or 'vfs'
+    name: storage-driver
+    type: string
+  - default: ''
+    description: Sets the target stage to be built.
+    name: target
+    type: string
+  - default: 'false'
+    description: Do not use existing cached images for the container build. Build from the start with a new set of cached layers.
+    name: no-cache
+    type: string
+  - default: missing
+    description: 'Pull image policy. The value of --pull passed to buildah bud. Valid values: always, missing, never, newer.'
+    name: pull
+    type: string
+  - default: 'false'
+    description: Squash all new layers into a single new layer. The value of --squash passed to buildah bud.
+    name: squash
+    type: string
+  securityContext:
+    runAsGroup: 0
+    runAsUser: 0
+  steps:
+  - args:
+    - -c
+    - |
+      set -euo pipefail
+
+      # Import additional trusted CA certificates supplied through the
+      # trusted-ca volume (e.g. a ConfigMap holding a PEM bundle) into the
+      # system trust store, so that image pulls and pushes trust endpoints
+      # signed by a custom/private CA. No-op when the volume is empty.
+      trustedCADir=/var/shipwright/trusted-ca
+      if [ -d "${trustedCADir}" ]; then
+        certs=$(find -L "${trustedCADir}" -maxdepth 1 -type f \( -name '*.crt' -o -name '*.pem' \) 2>/dev/null || true)
+        if [ -n "${certs}" ]; then
+          echo "[INFO] Importing trusted CA certificates from ${trustedCADir}"
+          while IFS= read -r cert; do
+            cp -L "${cert}" /etc/pki/ca-trust/source/anchors/
+          done <<< "${certs}"
+          update-ca-trust extract
+        fi
+      fi
+
+      # Parse parameters
+      context=
+      dockerfile=
+      image=
+      runtimeStageFrom=
+      pull="missing"
+      budArgs=()
+      inBuildArgs=false
+      inBuildEnv=false
+      noCache="false"
+      squash="false"
+      registriesBlock=""
+      inRegistriesBlock=false
+      registriesInsecure=""
+      inRegistriesInsecure=false
+      registriesSearch=""
+      inRegistriesSearch=false
+      tlsVerify=true
+      while [[ $# -gt 0 ]]; do
+        arg="$1"
+        shift
+
+        if [ "${arg}" == "--context" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          context="$1"
+          shift
+        elif [ "${arg}" == "--dockerfile" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          dockerfile="$1"
+          shift
+        elif [ "${arg}" == "--image" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          image="$1"
+          shift
+        elif [ "${arg}" == "--no-cache" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          noCache="$1"
+          shift
+        elif [ "${arg}" == "--pull" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          pull="$1"
+          shift
+        elif [ "${arg}" == "--squash" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          squash="$1"
+          shift
+        elif [ "${arg}" == "--runtime-stage-from" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          runtimeStageFrom="$1"
+          shift
+        elif [ "${arg}" == "--target" ]; then
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+          if [ "$1" != "" ]; then
+            budArgs+=(--target "$1")
+          fi
+          shift
+        elif [ "${arg}" == "--build-args" ]; then
+          inBuildArgs=true
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+        elif [ "${arg}" == "--build-env" ]; then
+          inBuildEnv=true
+          inBuildArgs=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+        elif [ "${arg}" == "--registries-block" ]; then
+          inRegistriesBlock=true
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesInsecure=false
+          inRegistriesSearch=false
+        elif [ "${arg}" == "--registries-insecure" ]; then
+          inRegistriesInsecure=true
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesSearch=false
+        elif [ "${arg}" == "--registries-search" ]; then
+          inRegistriesSearch=true
+          inBuildArgs=false
+          inBuildEnv=false
+          inRegistriesBlock=false
+          inRegistriesInsecure=false
+        elif [ "${inBuildArgs}" == "true" ]; then
+          budArgs+=("--build-arg" "${arg}")
+        elif [ "${inBuildEnv}" == "true" ]; then
+          # buildah copies every matching variable of this step's environment for
+          # an entry that has no '=' and ends in '*', so refuse those rather than
+          # push the whole environment into the image.
+          if [[ "${arg}" != *=* && "${arg}" == *'*' ]]; then
+            echo "build-env entry '${arg}' is a wildcard; list each variable by name or as KEY=VALUE."
+            echo -n "InvalidBuildEnv" > '$(results.shp-error-reason.path)'
+            echo -n "build-env entry '${arg}' is a wildcard; list each variable by name or as KEY=VALUE." > '$(results.shp-error-message.path)'
+            exit 1
+          fi
+          # buildah drops a bare name it cannot find, and the build would go on
+          # without the variable, so a name missing from spec.env is an error.
+          if [[ "${arg}" != *=* ]] && ! printenv "${arg}" >/dev/null; then
+            echo "build-env entry '${arg}' is not set in the Build's spec.env; set it there or pass it as KEY=VALUE."
+            echo -n "InvalidBuildEnv" > '$(results.shp-error-reason.path)'
+            echo -n "build-env entry '${arg}' is not set in the Build's spec.env; set it there or pass it as KEY=VALUE." > '$(results.shp-error-message.path)'
+            exit 1
+          fi
+          budArgs+=("--env" "${arg}")
+        elif [ "${inRegistriesBlock}" == "true" ]; then
+          registriesBlock="${registriesBlock}'${arg}', "
+        elif [ "${inRegistriesInsecure}" == "true" ]; then
+          registriesInsecure="${registriesInsecure}'${arg}', "
+
+          # This assumes that the image is passed before the insecure registries which is fair in this context
+          if [[ ${image} == ${arg}/* ]]; then
+            tlsVerify=false
+          fi
+        elif [ "${inRegistriesSearch}" == "true" ]; then
+          registriesSearch="${registriesSearch}'${arg}', "
+        else
+          echo "Invalid usage"
+          exit 1
+        fi
+      done
+
+      # Verify the existence of the context directory
+      if [ ! -d "${context}" ]; then
+        echo -e "The context directory '${context}' does not exist."
+        echo -n "ContextDirNotFound" > '$(results.shp-error-reason.path)'
+        echo -n "The context directory '${context}' does not exist." > '$(results.shp-error-message.path)'
+        exit 1
+      fi
+      cd "${context}"
+
+      # Verify the existence of the Dockerfile
+      if [ ! -f "${dockerfile}" ]; then
+        echo -e "The Dockerfile '${dockerfile}' does not exist."
+        echo -n "DockerfileNotFound" > '$(results.shp-error-reason.path)'
+        echo -n "The Dockerfile '${dockerfile}' does not exist." > '$(results.shp-error-message.path)'
+        exit 1
+      fi
+
+      echo "[INFO] Creating registries config file..."
+      if [ "${registriesSearch}" != "" ]; then
+        cat <<EOF >>/tmp/registries.conf
+      [registries.search]
+      registries = [${registriesSearch::-2}]
+
+      EOF
+      fi
+      if [ "${registriesInsecure}" != "" ]; then
+        cat <<EOF >>/tmp/registries.conf
+      [registries.insecure]
+      registries = [${registriesInsecure::-2}]
+
+      EOF
+      fi
+      if [ "${registriesBlock}" != "" ]; then
+        cat <<EOF >>/tmp/registries.conf
+      [registries.block]
+      registries = [${registriesBlock::-2}]
+
+      EOF
+      fi
+
+      if [ "${noCache}" == "true" ]; then
+        budArgs+=("--no-cache")
+      fi
+
+      if [ "${pull}" != "missing" ]; then
+        budArgs+=("--pull=${pull}")
+      fi
+
+      if [ "${squash}" == "true" ]; then
+        budArgs+=("--squash")
+      fi
+
+      if [ -n "${runtimeStageFrom}" ]; then
+        lastFromImage=$(tac "${dockerfile}" | grep -m1 -i -E '^[ ]*FROM' | \
+          sed -n '0,/p/s/^[ ]*from[ ]\+\([^ ]*\)[ ]*\(as.*$\)\{0,1\}$/\1/Ip')
+        if [ -n "${lastFromImage}" ]; then
+          budArgs+=("--build-context" "${lastFromImage}=docker-image://${runtimeStageFrom}")
+        fi
+      fi
+
+      # Building the image
+      echo "[INFO] Building image ${image}"
+      buildah --storage-driver=$(params.storage-driver) \
+        bud "${budArgs[@]}" \
+        --registries-conf=/tmp/registries.conf \
+        --tag="${image}" \
+        --file="${dockerfile}" \
+        .
+
+      # Push the image
+      echo "[INFO] Pushing image ${image}"
+      buildah --storage-driver=$(params.storage-driver) push \
+        --digestfile='$(results.shp-image-digest.path)' \
+        --tls-verify="${tlsVerify}" \
+        "${image}" \
+        "docker://${image}"
+    - --
+    - --context
+    - $(params.shp-source-context)
+    - --dockerfile
+    - $(params.dockerfile)
+    - --image
+    - $(params.shp-output-image)
+    - --build-args
+    - $(params.build-args[*])
+    - --build-env
+    - $(params.build-env[*])
+    - --registries-block
+    - $(params.registries-block[*])
+    - --registries-insecure
+    - $(params.registries-insecure[*])
+    - --registries-search
+    - $(params.registries-search[*])
+    - --target
+    - $(params.target)
+    - --no-cache
+    - $(params.no-cache)
+    - --pull
+    - $(params.pull)
+    - --squash
+    - $(params.squash)
+    - --runtime-stage-from
+    - $(params.runtime-stage-from)
+    command:
+    - /bin/bash
+    image: registry.redhat.io/ubi10/buildah@sha256:48c76ef9635739ad0c33645c2885ab6aa3036dca5883f475b820ac456d6817b6
+    imagePullPolicy: Always
+    name: build-and-push
+    resources:
+      requests:
+        cpu: '1'
+        memory: 2Gi
+      limits:
+        cpu: '2'
+        memory: 8Gi
+    securityContext:
+      capabilities:
+        add:
+        - SETFCAP
+    volumeMounts:
+    - mountPath: /etc/pki/entitlement
+      name: etc-pki-entitlement
+    - mountPath: /var/shipwright/trusted-ca
+      name: trusted-ca
+      readOnly: true
+    workingDir: $(params.shp-source-root)
+  volumes:
+  - emptyDir: {}
+    name: etc-pki-entitlement
+    overridable: true
+  - emptyDir: {}
+    name: trusted-ca
+    overridable: true
