@@ -63,15 +63,19 @@ spec:
                   permissions: "0600"
                   content: |
                     enrollment-service:
-                      server: {{ .Values.flightctl.apiUrl }}
                       authentication:
-                        client-certificate-file: /var/run/secret/flightctl/tls.crt
-                        client-key-file: /var/run/secret/flightctl/tls.key
-                        ca-file: /var/run/secret/flightctl/ca.crt
+                        client-certificate: /var/run/secret/flightctl/tls.crt
+                        client-key: /var/run/secret/flightctl/tls.key
+                      service:
+                        server: {{ .Values.flightctl.agentApiUrl }}
+                        certificate-authority: /var/run/secret/flightctl/ca.crt
                     default-labels:
                       fleet: {{ .Values.fleet }}
                       owner: {{ include "std-vm.owner" . }}
                       app: {{ include "std-vm.app" . }}
+              # The agent may have started on the baked config before write_files ran.
+              runcmd:
+                - systemctl restart flightctl-agent.service
         {{- if .Values.flightctl.enabled }}
         - name: flightctl
           secret:

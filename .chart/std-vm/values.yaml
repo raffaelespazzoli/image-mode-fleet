@@ -27,7 +27,9 @@ spire:
 
 flightctl:
   enabled: true
+  # User API (enrollment Job login / CSR) vs agent API (device enrollment-service).
   apiUrl: https://api.apps.etl7.ocp.rht-labs.com
+  agentApiUrl: https://agent-api.apps.etl7.ocp.rht-labs.com/
   cliArtifactsUrl: https://cli-artifacts.apps.etl7.ocp.rht-labs.com
   expiration: 365d
   image: registry.redhat.io/openshift4/ose-cli:latest

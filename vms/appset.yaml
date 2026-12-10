@@ -32,6 +32,12 @@ spec:
       destination:
         server: https://kubernetes.default.svc
         namespace: '{{path[1]}}'
+      # KubeVirt assigns a MAC to each interface after creation.
+      ignoreDifferences:
+        - group: kubevirt.io
+          kind: VirtualMachine
+          jqPathExpressions:
+            - .spec.template.spec.domain.devices.interfaces[]?.macAddress
       syncPolicy:
         automated:
           selfHeal: true
