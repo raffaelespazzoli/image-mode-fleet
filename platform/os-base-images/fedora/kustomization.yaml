@@ -6,3 +6,8 @@ resources:
   - shipwright-strategy.yaml
   - shipwright-build.yaml
   - golden-image.yaml
+configMapGenerator:
+  - name: golden-image-refresher
+    namespace: openshift-virtualization-os-images
+    files:
+      - refresh-golden-image.sh

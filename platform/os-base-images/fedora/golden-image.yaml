@@ -1,34 +1,9 @@
-# Golden root disk for std-vm VMs, populated from the bootc image by the
-# bootc-volume-populator (converter mode on etl7, storage class ontap-san).
-# VMs clone it through DataSource/image-mode-fleet-fedora (dataVolumeTemplates.sourceRef).
+# Golden root disk for std-vm VMs. VMs clone DataSource/image-mode-fleet-fedora
+# (dataVolumeTemplates.sourceRef).
 #
-# A populated PVC never refreshes. To pick up a newer :latest, bump the -NN suffix on the
-# BootcImage + PVC names and on the DataSource pvc reference; the old PVC is pruned.
-apiVersion: bootc-volume-populator.redhat-cop.com/v1alpha1
-kind: BootcImage
-metadata:
-  name: image-mode-fleet-fedora-03
-  namespace: openshift-virtualization-os-images
-spec:
-  image: quay.io/raffaelespazzoli/image-mode-fleet:latest
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: image-mode-fleet-fedora-03
-  namespace: openshift-virtualization-os-images
-spec:
-  storageClassName: ontap-san
-  volumeMode: Block
-  accessModes: [ReadWriteMany]
-  resources:
-    requests:
-      storage: 20Gi
-  dataSourceRef:
-    apiGroup: bootc-volume-populator.redhat-cop.com
-    kind: BootcImage
-    name: image-mode-fleet-fedora-03
----
+# CronJob golden-image-refresher creates one bootc-volume-populator PVC per digest of
+# :latest and repoints spec.source.pvc.name once it is populated (Argo ignores that
+# field, see platform/appset.yaml). Rebuilding the image is all that is needed.
 apiVersion: cdi.kubevirt.io/v1beta1
 kind: DataSource
 metadata:
@@ -37,5 +12,89 @@ metadata:
 spec:
   source:
     pvc:
-      name: image-mode-fleet-fedora-03
+      name: image-mode-fleet-fedora-pending
       namespace: openshift-virtualization-os-images
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: golden-image-refresher
+  namespace: openshift-virtualization-os-images
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: golden-image-refresher
+  namespace: openshift-virtualization-os-images
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "create", "patch", "delete"]
+  - apiGroups: ["bootc-volume-populator.redhat-cop.com"]
+    resources: ["bootcimages"]
+    verbs: ["get", "list", "create", "patch", "delete"]
+  - apiGroups: ["cdi.kubevirt.io"]
+    resources: ["datasources"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: golden-image-refresher
+  namespace: openshift-virtualization-os-images
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: golden-image-refresher
+subjects:
+  - kind: ServiceAccount
+    name: golden-image-refresher
+    namespace: openshift-virtualization-os-images
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: golden-image-refresher
+  namespace: openshift-virtualization-os-images
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: golden-image-refresher
+          containers:
+            - name: refresh
+              image: registry.redhat.io/openshift4/ose-cli:latest
+              command: ["/bin/bash", "/scripts/refresh-golden-image.sh"]
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: NAMESPACE
+                  value: openshift-virtualization-os-images
+                - name: IMAGE_REPO
+                  value: quay.io/raffaelespazzoli/image-mode-fleet
+                - name: IMAGE_TAG
+                  value: latest
+                - name: NAME_PREFIX
+                  value: image-mode-fleet-fedora
+                - name: DATASOURCE
+                  value: image-mode-fleet-fedora
+                - name: STORAGE_CLASS
+                  value: ontap-san
+                - name: STORAGE_SIZE
+                  value: 20Gi
+                - name: KEEP
+                  value: "2"
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+          volumes:
+            - name: scripts
+              configMap:
+                name: golden-image-refresher

@@ -25,6 +25,14 @@ spec:
       destination:
         server: https://kubernetes.default.svc
         namespace: edge-manager
+      # golden-image-refresher repoints the golden DataSource at each new digest's PVC.
+      ignoreDifferences:
+        - group: cdi.kubevirt.io
+          kind: DataSource
+          name: image-mode-fleet-fedora
+          namespace: openshift-virtualization-os-images
+          jqPathExpressions:
+            - .spec.source.pvc.name
       syncPolicy:
         automated:
           selfHeal: true

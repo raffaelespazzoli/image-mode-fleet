@@ -34,7 +34,7 @@ rollout policy are managed once for all of them.
 
 - `fleets/vm-fleet.yaml`: the fleet (OS image, org config, owner config, hooks, rollout policy).
 - `platform/`: deploys `appset.yaml` (ApplicationSet `platform`), one Application `platform-<folder>` per subfolder.
-- `platform/os-base-images/fedora/`: Fedora bootc Containerfile (agent baked in), Shipwright Build, golden-image `BootcImage`/PVC/`DataSource`.
+- `platform/os-base-images/fedora/`: Fedora bootc Containerfile (agent baked in), Shipwright Build, golden-image `DataSource` + refresher CronJob.
 - `platform/org-config/`: organization config files.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.

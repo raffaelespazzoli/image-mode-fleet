@@ -35,10 +35,23 @@ Keep `fleets/vm-fleet.yaml` `os.image` on the same tag as `VERSION` / Build outp
 
 ## Golden root disk
 
-`golden-image.yaml` has the bootc-volume-populator turn `:latest` into PVC
-`image-mode-fleet-fedora-NN` in `openshift-virtualization-os-images`, and points
-`DataSource/image-mode-fleet-fedora` at it. `std-vm` VMs clone that DataSource. To refresh,
-bump `NN` (BootcImage, PVC, and DataSource `pvc.name`).
+`golden-image.yaml` runs CronJob `golden-image-refresher` (every 10 minutes) in
+`openshift-virtualization-os-images`. It runs `refresh-golden-image.sh`, which:
+
+1. Resolves the current digest of `quay.io/raffaelespazzoli/image-mode-fleet:latest`.
+2. If it is new, creates `BootcImage` + PVC `image-mode-fleet-fedora-<digest12>` (bootc-volume-populator).
+3. Once that PVC is `Bound`, points `DataSource/image-mode-fleet-fedora` at it.
+4. Deletes older golden PVCs/BootcImages, keeping the newest `KEEP` (default 2).
+
+`std-vm` VMs clone that DataSource, so a rebuild of `:latest` reaches **new** VMs with no Git
+change. Existing VMs keep their disk (delete the VM's root DataVolume / recreate the VM to re-clone).
+Argo ignores `DataSource` `spec.source.pvc.name`, which the CronJob owns.
+
+Force a refresh now:
+
+```bash
+oc -n openshift-virtualization-os-images create job --from=cronjob/golden-image-refresher refresh-now
+```
 
 ## Container disk (manual, optional)
 
