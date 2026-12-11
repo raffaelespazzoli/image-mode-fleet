@@ -28,6 +28,28 @@ oc create secret generic registry-credentials \
 
 `rbac.yaml` binds Group `cluster-admin` (raffa) and SA `flightctl-admin` to `view` + `flightctl-admin-edge-manager` in this namespace.
 
+## Enrollment auto-approval
+
+RHEM 1.3.2 has no enrollment approval policy API, so CronJob `flightctl-enrollment-approver`
+(every minute, `enrollment-approver.py`) does it. A pending `EnrollmentRequest` is approved only
+when its `systemInfo.productUuid` / `productSerial` match the firmware UUID / serial of a running
+`std-vm` VirtualMachineInstance. The device gets labels from that VMI (`alias=<vm>`, `fleet`,
+`owner`, `app`; agent-proposed labels are replaced). Non-matching requests stay pending for manual
+approval.
+
+It calls the Flight Control API with its ServiceAccount token as a bearer token (no
+`flightctl login`, so the 20/h login rate limit does not apply). RBAC: cluster-wide
+`get/list` on VMIs, plus `view` and `flightctl-installer-edge-manager` (enrollment request
+`get/list` + approval `update`) in `edge-manager`.
+
+The firmware UUID is visible to anyone who can read the VMI, so this check is only as strong as
+access to an enrollment certificate (minted per VM by the std-vm enrollment Job).
+
+```bash
+oc -n edge-manager get jobs | rg enrollment-approver
+oc -n edge-manager logs job/<latest flightctl-enrollment-approver-NNNNN job>
+```
+
 ## Manual Job run (without Argo)
 
 ```bash

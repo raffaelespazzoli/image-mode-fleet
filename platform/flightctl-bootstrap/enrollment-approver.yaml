@@ -1,0 +1,93 @@
+# Auto-approves Flight Control enrollment requests whose hardware identity (productUuid /
+# productSerial) matches a running std-vm VirtualMachineInstance; see enrollment-approver.py.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flightctl-enrollment-approver
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flightctl-enrollment-approver
+rules:
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachineinstances"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flightctl-enrollment-approver
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flightctl-enrollment-approver
+subjects:
+  - kind: ServiceAccount
+    name: flightctl-enrollment-approver
+    namespace: edge-manager
+---
+# view: RHEM OpenShift organization discovery.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flightctl-enrollment-approver-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: flightctl-enrollment-approver
+---
+# Enrollment requests get/list + approval update (narrowest built-in RHEM role).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flightctl-enrollment-approver-installer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flightctl-installer-edge-manager
+subjects:
+  - kind: ServiceAccount
+    name: flightctl-enrollment-approver
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: flightctl-enrollment-approver
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: flightctl-enrollment-approver
+          containers:
+            - name: approver
+              image: registry.redhat.io/openshift4/ose-cli:latest
+              command: ["python3", "/scripts/enrollment-approver.py"]
+              env:
+                - name: FLIGHTCTL_API_URL
+                  value: https://api.apps.etl7.ocp.rht-labs.com
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: scripts
+              configMap:
+                name: flightctl-enrollment-approver

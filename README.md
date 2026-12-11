@@ -36,7 +36,7 @@ rollout policy are managed once for all of them.
 - `platform/`: deploys `appset.yaml` (ApplicationSet `platform`), one Application `platform-<folder>` per subfolder.
 - `platform/os-base-images/fedora/`: Fedora bootc Containerfile (agent baked in), Shipwright Build, golden-image `DataSource` + refresher CronJob.
 - `platform/org-config/`: organization config files.
-- `platform/flightctl-bootstrap/`: Repository + ResourceSync objects and the Argo CD hook Job.
+- `platform/flightctl-bootstrap/`: Repository + ResourceSync objects, the Argo CD hook Job, and the enrollment auto-approver CronJob (approves requests whose hardware UUID matches a running `std-vm` VM).
 - `owners/<owner>/<app>/`: the owner's Quadlet files (`*.container`, env files). Owners edit only this.
 - `.chart/std-vm/`: Helm chart that renders the VirtualMachine, SPIRE `Certificate`, and FlightCTL enrollment Job (Job creates the virtiofs Secret; no empty placeholder).
 - `vms/`: deploys `appset.yaml` (ApplicationSet `fleet-vms`); each `vms/<owner>/<app>/` is a thin kustomize wrapper that invokes `std-vm` with per-VM values.

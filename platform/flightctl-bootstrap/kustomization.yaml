@@ -12,6 +12,10 @@ configMapGenerator:
   - name: flightctl-bootstrap-scripts
     files:
       - inject-oci-auth.py
+  - name: flightctl-enrollment-approver
+    files:
+      - enrollment-approver.py
 resources:
   - rbac.yaml
   - job.yaml
+  - enrollment-approver.yaml
