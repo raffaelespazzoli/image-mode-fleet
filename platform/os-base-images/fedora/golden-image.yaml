@@ -7,7 +7,7 @@
 apiVersion: bootc-volume-populator.redhat-cop.com/v1alpha1
 kind: BootcImage
 metadata:
-  name: image-mode-fleet-fedora-02
+  name: image-mode-fleet-fedora-03
   namespace: openshift-virtualization-os-images
 spec:
   image: quay.io/raffaelespazzoli/image-mode-fleet:latest
@@ -15,7 +15,7 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: image-mode-fleet-fedora-02
+  name: image-mode-fleet-fedora-03
   namespace: openshift-virtualization-os-images
 spec:
   storageClassName: ontap-san
@@ -27,7 +27,7 @@ spec:
   dataSourceRef:
     apiGroup: bootc-volume-populator.redhat-cop.com
     kind: BootcImage
-    name: image-mode-fleet-fedora-02
+    name: image-mode-fleet-fedora-03
 ---
 apiVersion: cdi.kubevirt.io/v1beta1
 kind: DataSource
@@ -37,5 +37,5 @@ metadata:
 spec:
   source:
     pvc:
-      name: image-mode-fleet-fedora-02
+      name: image-mode-fleet-fedora-03
       namespace: openshift-virtualization-os-images
