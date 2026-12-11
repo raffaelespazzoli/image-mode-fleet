@@ -10,5 +10,6 @@ helmCharts:
     namespace: team-search
     valuesInline:
       name: search-api-01
+      fleet: vm-fleet-demo
       owner: team-search
       app: search-api

@@ -10,5 +10,6 @@ helmCharts:
     namespace: team-payments
     valuesInline:
       name: payments-worker-01
+      fleet: vm-fleet-demo
       owner: team-payments
       app: payments-worker

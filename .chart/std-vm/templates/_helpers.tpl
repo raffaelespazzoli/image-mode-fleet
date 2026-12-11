@@ -10,11 +10,15 @@
 {{- required "values.app is required" .Values.app -}}
 {{- end -}}
 
+{{- define "std-vm.fleet" -}}
+{{- required "values.fleet is required" .Values.fleet -}}
+{{- end -}}
+
 {{- define "std-vm.labels" -}}
 app.kubernetes.io/name: std-vm
 app.kubernetes.io/instance: {{ include "std-vm.name" . }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
-fleet: {{ .Values.fleet | quote }}
+fleet: {{ include "std-vm.fleet" . | quote }}
 owner: {{ include "std-vm.owner" . | quote }}
 app: {{ include "std-vm.app" . | quote }}
 {{- end -}}

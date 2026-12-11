@@ -43,14 +43,16 @@ rollout policy are managed once for all of them.
 - `ci/`: layout checks and conftest policy.
 
 
-Each VM needs labels `fleet=vm-fleet`, `owner=<owner>`, `app=<app>` on the Flight Control
-device, set at enrollment (agent `default-labels` in the cloud-init enrollment config).
+Each VM needs labels `fleet=<fleet>`, `owner=<owner>`, `app=<app>` on the Flight Control
+device, set at enrollment (agent `default-labels` in the cloud-init enrollment config). The
+`fleet` value is required per VM and must match a Fleet's selector (today only `vm-fleet-demo`;
+more fleets, e.g. per OS, can live side by side in `fleets/`).
 
 ## Everyday changes
 
 - Bump OS: change `platform/os-base-images/fedora/VERSION` (and Shipwright Build output tag), rebuild, update `fleets/vm-fleet.yaml`.
 - Change an app: edit files under `owners/<owner>/<app>/`.
-- New app: copy an `owners/<owner>/<app>` and `vms/<owner>/<app>` directory, rename, and set `name` / `owner` / `app` in the VM kustomization `valuesInline`.
+- New app: copy an `owners/<owner>/<app>` and `vms/<owner>/<app>` directory, rename, and set `name` / `fleet` / `owner` / `app` in the VM kustomization `valuesInline`.
 
 
 ## Caveats

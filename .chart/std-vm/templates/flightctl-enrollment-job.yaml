@@ -127,7 +127,7 @@ spec:
             - name: VM_NAME
               value: {{ include "std-vm.name" . | quote }}
             - name: FLEET
-              value: {{ .Values.fleet | quote }}
+              value: {{ include "std-vm.fleet" . | quote }}
             - name: OWNER
               value: {{ include "std-vm.owner" . | quote }}
             - name: APP

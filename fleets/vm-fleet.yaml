@@ -1,5 +1,5 @@
-# The single Fleet for all VMs. ResourceSync reads this directory.
-# Every VM carries labels fleet=vm-fleet, owner=<team>, app=<app> (set at enrollment).
+# Demo Fleet (one of possibly many, e.g. per OS: fedora / rhel / windows). ResourceSync reads this directory.
+# Member VMs carry labels fleet=vm-fleet-demo, owner=<team>, app=<app> (std-vm `fleet` value, set at enrollment).
 apiVersion: flightctl.io/v1beta1
 kind: Fleet
 metadata:

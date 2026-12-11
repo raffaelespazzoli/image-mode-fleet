@@ -2,8 +2,8 @@
 name: ""
 owner: ""
 app: ""
-
-fleet: vm-fleet
+# Flight Control Fleet this VM joins (device label fleet=<value>; must match the Fleet's selector).
+fleet: ""
 
 image:
   # First-boot root disk cloned from the golden DataSource (platform/os-base-images);
