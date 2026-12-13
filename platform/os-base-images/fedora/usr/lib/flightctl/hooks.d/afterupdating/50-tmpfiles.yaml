@@ -1,0 +1,5 @@
+# When FlightCTL updates tmpfiles drop-ins, recreate runtime dirs (sockets, sinks).
+- Run: /usr/bin/systemd-tmpfiles --create
+  If:
+    - Path: /etc/tmpfiles.d/
+      Op: [created, updated, removed]

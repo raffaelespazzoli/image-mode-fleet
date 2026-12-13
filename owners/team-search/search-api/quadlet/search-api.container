@@ -6,11 +6,11 @@ Wants=network-online.target
 [Container]
 Image=quay.io/example-org/search-api:2.1.0
 ContainerName=search-api
-EnvironmentFile=/etc/containers/systemd/search-api.env
+EnvironmentFile=search-api.env
 PublishPort=8081:8081
 
 [Service]
 Restart=always
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

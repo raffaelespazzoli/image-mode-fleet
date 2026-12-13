@@ -1,0 +1,179 @@
+# Fedora bootc Fleet (one of possibly many, e.g. per OS: fedora / rhel / windows).
+# ResourceSync reads this directory. Member VMs carry labels
+# fleet=fedora-bootc-fleet, owner=<team>, app=<app> (std-vm `fleet` value).
+#
+# Infra (this Fleet): OS, Spire/Vault apps, FetchIt bootstrap.
+# Owners: rootless FetchIt quadlet method → owners/<owner>/<app>/quadlet/ (no ConfigReload).
+apiVersion: flightctl.io/v1beta1
+kind: Fleet
+metadata:
+  name: fedora-bootc-fleet
+spec:
+  selector:
+    matchLabels:
+      fleet: fedora-bootc-fleet
+  rolloutPolicy:
+    defaultUpdateTimeout: 1h
+    disruptionBudget:
+      maxUnavailable: 1
+  template:
+    spec:
+      os:
+        image: quay.io/raffaelespazzoli/image-mode-fleet:latest  # keep in sync with platform/os-base-images/fedora/VERSION
+      config:
+        # Platform configs land on final guest paths (no install script).
+        - name: org-spire
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /fleets/org-config/fedora-bootc-fleet/spire
+            mountPath: /etc/spire
+        - name: org-spiffe-helper
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /fleets/org-config/fedora-bootc-fleet/spiffe-helper
+            mountPath: /etc/spiffe-helper
+        - name: org-vault-agent
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /fleets/org-config/fedora-bootc-fleet/vault-agent
+            mountPath: /etc/vault-agent
+        - name: org-tmpfiles
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /fleets/org-config/fedora-bootc-fleet/tmpfiles.d
+            mountPath: /etc/tmpfiles.d
+        # Fixed FetchIt config (no ConfigReload). Owners only change Git under targetPath.
+        - name: fetchit-config
+          inline:
+            - path: /home/owner/.fetchit/config.yaml
+              content: |
+                targetConfigs:
+                  - url: https://github.com/raffaelespazzoli/image-mode-fleet.git
+                    branch: main
+                    quadlet:
+                      - name: owner-workloads
+                        schedule: "*/1 * * * *"
+                        targetPath: owners/{{ index .metadata.labels "owner" }}/{{ index .metadata.labels "app" }}/quadlet
+                        root: false
+                        hostHome: /home/owner
+                        hostConfigHome: /home/owner/.config
+                        hostRuntimeDir: /run/user/1050
+                        helperImage: quay.io/fetchit/fetchit@sha256:e7d54427c96cdf4b5ede8205a9a0d80d1b5da00d7d9f5ac2bc9a70568372f133
+                        start: true
+                        restart: true
+      applications:
+        # Platform agents: rootful; FlightCTL owns lifecycle.
+        - name: spire-agent
+          appType: quadlet
+          inline:
+            - path: spire-agent.container
+              content: |
+                [Unit]
+                Description=SPIRE Agent (x509pop attestation)
+                Wants=network-online.target
+                After=network-online.target
+                ConditionPathExists=/var/run/secret/spire/tls.crt
+
+                [Container]
+                Image=ghcr.io/spiffe/spire-agent:1.14.7
+                ContainerName=spire-agent
+                PodmanArgs=--pid=host
+                User=10001:10001
+                Volume=/var/run/secret/spire:/etc/spire/bootstrap:ro,z
+                Volume=/run/spire/sockets:/run/spire/sockets:z
+                Volume=/etc/spire/agent.conf:/etc/spire/agent.conf:ro,z
+                Volume=/var/lib/spire/data:/opt/spire/data:z
+                Exec=-config /etc/spire/agent.conf
+
+                [Service]
+                Restart=on-failure
+                RestartSec=10s
+
+                [Install]
+                WantedBy=multi-user.target default.target
+        - name: spiffe-helper
+          appType: quadlet
+          inline:
+            - path: spiffe-helper.container
+              content: |
+                [Unit]
+                Description=SPIFFE Helper (SVID and JWT extraction)
+                After=spire-agent.service
+                Requires=spire-agent.service
+
+                [Container]
+                Image=ghcr.io/spiffe/spiffe-helper:0.11.0
+                ContainerName=spiffe-helper
+                PodmanArgs=--pid=host
+                User=10002:10003
+                Volume=/run/spire/sockets:/run/spire/sockets:ro,z
+                Volume=/var/run/secrets/spiffe:/var/run/secrets/spiffe:z
+                Volume=/etc/spiffe-helper/helper.conf:/etc/spiffe-helper/helper.conf:ro,z
+                Exec=-config /etc/spiffe-helper/helper.conf
+
+                [Service]
+                Restart=on-failure
+                RestartSec=10s
+
+                [Install]
+                WantedBy=multi-user.target default.target
+        - name: vault-agent
+          appType: quadlet
+          inline:
+            - path: vault-agent.container
+              content: |
+                [Unit]
+                Description=Vault Agent (JWT auto-auth, token sink)
+                After=spiffe-helper.service
+                Requires=spiffe-helper.service
+
+                [Container]
+                Image=docker.io/hashicorp/vault:1.20.4
+                ContainerName=vault-agent
+                Environment=SKIP_SETCAP=1
+                User=10004
+                GroupAdd=10003
+                Volume=/var/run/secrets/spiffe:/var/run/secrets/spiffe:ro,z
+                Volume=/var/run/vault:/var/run/vault:z
+                Volume=/etc/vault-agent/agent.hcl:/etc/vault-agent/agent.hcl:ro,z
+                Exec=vault agent -config=/etc/vault-agent/agent.hcl
+
+                [Service]
+                Restart=on-failure
+
+                [Install]
+                WantedBy=multi-user.target default.target
+        # FetchIt engine (rootful container) talks to the owner user's Podman socket → rootless Quadlets.
+        - name: fetchit
+          appType: quadlet
+          inline:
+            - path: fetchit-data.volume
+              content: |
+                [Volume]
+            - path: fetchit.container
+              content: |
+                [Unit]
+                Description=FetchIt owner-workload GitOps engine
+                Wants=network-online.target
+                After=network-online.target
+                ConditionPathExists=/home/owner/.fetchit/config.yaml
+                ConditionPathExists=/run/user/1050/podman/podman.sock
+
+                [Container]
+                Image=quay.io/fetchit/fetchit@sha256:e7d54427c96cdf4b5ede8205a9a0d80d1b5da00d7d9f5ac2bc9a70568372f133
+                ContainerName=fetchit
+                SecurityLabelDisable=true
+                Volume=fetchit-data.volume:/opt
+                Volume=/home/owner/.fetchit:/opt/mount:ro,z
+                Volume=/run/user/1050/podman/podman.sock:/run/podman/podman.sock
+
+                [Service]
+                Restart=on-failure
+                RestartSec=15s
+
+                [Install]
+                WantedBy=multi-user.target default.target

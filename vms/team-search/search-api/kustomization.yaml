@@ -10,6 +10,6 @@ helmCharts:
     namespace: team-search
     valuesInline:
       name: search-api-01
-      fleet: vm-fleet-demo
+      fleet: fedora-bootc-fleet
       owner: team-search
       app: search-api

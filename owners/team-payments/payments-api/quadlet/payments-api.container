@@ -6,11 +6,11 @@ Wants=network-online.target
 [Container]
 Image=quay.io/example-org/payments-api:1.4.2
 ContainerName=payments-api
-EnvironmentFile=/etc/containers/systemd/payments-api.env
+EnvironmentFile=payments-api.env
 PublishPort=8080:8080
 
 [Service]
 Restart=always
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

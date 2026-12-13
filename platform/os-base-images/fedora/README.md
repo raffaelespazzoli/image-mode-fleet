@@ -1,7 +1,8 @@
 # Fedora OS base image
 
-Fedora 46 bootc with `flightctl-agent`, guest tools, and virtiofs-oriented FlightCTL
-config (`/var/run/secret/flightctl/{tls.crt,tls.key,ca.crt}`). Certs are not baked in.
+Fedora **44** bootc with `flightctl-agent`, guest tools, Podman **5.8.x** (FetchIt Quadlet),
+and virtiofs-oriented FlightCTL config (`/var/run/secret/flightctl/{tls.crt,tls.key,ca.crt}`).
+Certs are not baked in.
 
 ## Local build
 
@@ -31,7 +32,13 @@ oc -n edge-manager create -f shipwright-buildrun.yaml
 oc -n edge-manager get buildrun -w
 ```
 
-Keep `fleets/vm-fleet.yaml` `os.image` on the same tag as `VERSION` / Build output.
+Keep `fleets/fedora-bootc-fleet.yaml` `os.image` on the same tag as `VERSION` / Build output.
+
+## Users
+
+- Spire/Vault (UIDs 10001–10004): rootful FlightCTL applications.
+- `owner` (UID/GID **1050**): linger enabled, user `podman.socket` enabled; FetchIt deploys
+  owner Quadlets here (rootless). Config: `/home/owner/.fetchit/config.yaml` (from Fleet).
 
 ## Golden root disk
 
@@ -69,4 +76,4 @@ podman push "${DISK}"
 | Mount path | Filenames | Purpose |
 |------------|-----------|---------|
 | `/var/run/secret/flightctl` | `tls.crt`, `tls.key`, `ca.crt` | FlightCTL enrollment |
-| `/var/run/secret/spire` | (reserved) | SPIRE x509pop later |
+| `/var/run/secret/spire` | `tls.crt`, `tls.key`, `ca.crt` | SPIRE x509pop bootstrap |

@@ -1,19 +1,18 @@
-FROM quay.io/fedora/fedora-bootc:46
+FROM quay.io/fedora/fedora-bootc:44
 
 # FlightCTL agent + guest tools for OpenShift Virtualization.
 # Enrollment certs are NOT baked in: agent config points at virtiofs mounts
 # under /var/run/secret/flightctl (see etc/flightctl/config.yaml).
 #
-# Fedora 46 dnf5 has no config-manager plugin in the bootc image — drop the
-# .repo file directly. rpm.flightctl.io currently publishes Fedora packages
-# through 44 only; pin that releasever so flightctl-agent resolves on :46.
+# Fedora 44 ships Podman 5.8.x (required by FetchIt Quadlet; F45/F46 are Podman 6).
+# rpm.flightctl.io publishes Fedora packages through 44 — native releasever works.
 #
-# Keep the agent on the RHEM server version (flightctl-api 1.3.2 on etl7): a newer
-# agent's EnrollmentRequest fails the 1.3.2 schema (HTTP 400) and never enrolls.
+# Keep the agent on the RHEM server version (flightctl-api 1.3.2 on etl7).
 ARG FLIGHTCTL_AGENT_VERSION=1.3.2
+ARG OWNER_UID=1050
+ARG OWNER_GID=1050
 RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
       https://rpm.flightctl.io/flightctl-fedora.repo && \
-    sed -i 's|\$releasever|44|g' /etc/yum.repos.d/flightctl.repo && \
     dnf -y install \
       "flightctl-agent-${FLIGHTCTL_AGENT_VERSION}" \
       qemu-guest-agent \
@@ -24,6 +23,31 @@ RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
     ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
     systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service
 
-# Virtiofs mount points for per-VM TLS material; FlightCTL config; fleet hook script.
+# Platform agent users (match Quadlet User= in fedora-bootc-fleet applications).
+RUN groupadd -g 10001 spire && \
+    useradd  -u 10001 -g 10001 -r -s /sbin/nologin spire && \
+    groupadd -g 10003 spiffe-consumers && \
+    useradd  -u 10002 -r -s /sbin/nologin spiffe-helper && \
+    usermod  -aG spiffe-consumers spiffe-helper && \
+    useradd  -u 10004 -r -s /sbin/nologin vault-agent-user && \
+    usermod  -aG spiffe-consumers vault-agent-user && \
+    mkdir -p /var/lib/spire/data /etc/spire /etc/spiffe-helper /etc/vault-agent && \
+    chown spire:spire /var/lib/spire/data && \
+    chmod 0755 /etc/spire /etc/spiffe-helper /etc/vault-agent
+
+# Rootless owner user for FetchIt-managed Quadlets (disjoint from rootful Spire/Vault).
+RUN groupadd -g ${OWNER_GID} owner && \
+    useradd -u ${OWNER_UID} -g ${OWNER_GID} -m -d /home/owner -s /sbin/nologin owner && \
+    mkdir -p /home/owner/.fetchit \
+             /home/owner/.config/containers/systemd \
+             /home/owner/.config/systemd/user/sockets.target.wants \
+             /var/lib/systemd/linger && \
+    ln -sf /usr/lib/systemd/user/podman.socket \
+        /home/owner/.config/systemd/user/sockets.target.wants/podman.socket && \
+    touch /var/lib/systemd/linger/owner && \
+    chown -R owner:owner /home/owner && \
+    chmod 0750 /home/owner/.fetchit
+
+# Virtiofs mount points; tmpfiles; FlightCTL path-conditional hooks.
 COPY etc/ /etc/
 COPY usr/ /usr/

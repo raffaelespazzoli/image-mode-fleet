@@ -1,0 +1,50 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: spire-registration
+  namespace: edge-manager
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: spire-registration
+          containers:
+            - name: register
+              image: registry.redhat.io/openshift4/ose-cli:latest
+              command: ["/bin/bash", "/scripts/register-std-vms.sh"]
+              env:
+                - name: ZTWIM_NS
+                  value: zero-trust-workload-identity-manager
+                - name: TRUST_DOMAIN
+                  value: etl7.ocp.rht-labs.com
+                - name: WORKLOAD_SPIFFE_ID
+                  value: spiffe://etl7.ocp.rht-labs.com/fedora-bootc-fleet/workload
+                - name: SPIFFE_HELPER_UID
+                  value: "10002"
+                - name: JWT_SVID_TTL
+                  value: "3600"
+                - name: SECRET_LABEL
+                  value: image-mode-fleet.io/spire-bootstrap=true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: scripts
+              configMap:
+                name: spire-registration
+                defaultMode: 0555

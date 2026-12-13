@@ -5,6 +5,7 @@ metadata:
   name: {{ include "std-vm.spireSecretName" . }}
   labels:
     {{- include "std-vm.labels" . | nindent 4 }}
+    image-mode-fleet.io/spire-bootstrap: "true"
 spec:
   secretName: {{ include "std-vm.spireSecretName" . }}
   duration: {{ .Values.spire.duration }}
@@ -14,6 +15,10 @@ spec:
     - digital signature
     - key encipherment
     - client auth
+  secretTemplate:
+    labels:
+      {{- include "std-vm.labels" . | nindent 6 }}
+      image-mode-fleet.io/spire-bootstrap: "true"
   issuerRef:
     name: {{ .Values.spire.issuerName }}
     kind: {{ .Values.spire.issuerKind }}

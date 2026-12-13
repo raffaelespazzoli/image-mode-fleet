@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spire-registration
+  namespace: edge-manager
+---
+# List std-vm SPIRE bootstrap Secrets across team namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: spire-registration-secrets
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: spire-registration-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: spire-registration-secrets
+subjects:
+  - kind: ServiceAccount
+    name: spire-registration
+    namespace: edge-manager
+---
+# Exec into spire-server in the ZTWIM namespace (same pattern as the etl7 demo).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spire-registration-exec
+  namespace: zero-trust-workload-identity-manager
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spire-registration-exec
+  namespace: zero-trust-workload-identity-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spire-registration-exec
+subjects:
+  - kind: ServiceAccount
+    name: spire-registration
+    namespace: edge-manager
