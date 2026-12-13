@@ -5,7 +5,7 @@ Each `owners/<owner>/<app>/` tree has:
 | Path | Delivered by | Purpose |
 |------|--------------|---------|
 | `quadlet/` | FetchIt (rootless) | Owner workload units |
-| `otel/` | Fleet `gitRef` → `/etc/otelcol/config.d/50-owner` | Optional collector fragments |
+| `otel/etc/otelcol/config.d/50-owner/` | Fleet `gitRef` (tree maps to guest `/etc/…`) | Optional collector fragments |
 
 ## Quadlet (FetchIt)
 
@@ -17,9 +17,10 @@ Each `owners/<owner>/<app>/` tree has:
 
 ## OTel (Fleet gitRef)
 
-Owners may add `*.yaml` under `otel/` with top-level keys **`receivers`**, **`processors`**,
-and optionally **`service`** (pipelines). They must **not** define `exporters` or
-`connectors`. Pipeline exporters may only reference infra nop sinks: `nop/metrics`,
-`nop/logs`. The host start script rejects violations before the collector starts.
+Owners may add `*.yaml` under `otel/etc/otelcol/config.d/50-owner/` with top-level keys
+**`receivers`**, **`processors`**, and optionally **`service`** (pipelines). They must
+**not** define `exporters` or `connectors`. Pipeline exporters may only reference infra
+nop sinks: `nop/metrics`, `nop/logs`. The host start script rejects violations before the
+collector starts.
 
 Demo repo URL is shared with infra; in production this would typically be the team's own Git repo (Fleet would only change `url` / `targetPath` templating).
