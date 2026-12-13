@@ -9,7 +9,7 @@ VMs join Flight Control fleet `fedora-bootc-fleet` ([`fleets/fedora-bootc-fleet.
 
 **Infra (Fleet):**
 
-1. Platform config (`fleets/org-config/fedora-bootc-fleet/…`) via `gitRef`s onto final paths
+1. Platform config (`infra-config/fedora-bootc-fleet/…`) via `gitRef`s onto final paths
    (`/etc/spire`, `/etc/spiffe-helper`, `/etc/vault-agent`, `/etc/tmpfiles.d`,
    `/etc/otelcol/config.d/00-infra`).
 2. Rootful FlightCTL `applications`: spire-agent, spiffe-helper, vault-agent,
@@ -40,7 +40,7 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 ## Layout
 
 - `fleets/fedora-bootc-fleet.yaml`: Fleet (platform gitRefs + applications + FetchIt config).
-- `fleets/org-config/<fleet>/`: platform config trees (including `otelcol/`).
+- `infra-config/<fleet>/`: platform config fragments (including `otelcol/`) — not under `fleets/`.
 - `platform/os-base-images/fedora/`: Fedora **44** Containerfile, Shipwright, golden refresher;
   bakes `/usr/libexec/org/otelcol-start.sh` and auditd.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync, enrollment auto-approver.
@@ -52,10 +52,10 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 ## Everyday changes
 
 - Bump OS: rebuild `platform/os-base-images/fedora`; golden CronJob refreshes the DataSource.
-- Platform Spire/Vault/OTel config: edit `fleets/org-config/fedora-bootc-fleet/`.
+- Platform Spire/Vault/OTel config: edit `infra-config/fedora-bootc-fleet/`.
 - Owner apps: add/edit/remove files under `owners/<owner>/<app>/quadlet/`.
 - Owner scrapes/logs: add YAML under `owners/<owner>/<app>/otel/` (see
-  [`fleets/org-config/fedora-bootc-fleet/otelcol/README.md`](fleets/org-config/fedora-bootc-fleet/otelcol/README.md)).
+  [`infra-config/fedora-bootc-fleet/otelcol/README.md`](infra-config/fedora-bootc-fleet/otelcol/README.md)).
 - New VM/app: copy `owners/…` and `vms/…`; set `name` / `fleet` / `owner` / `app`.
 
 ## Rollout (F44 + FetchIt)

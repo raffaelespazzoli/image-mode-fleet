@@ -1,8 +1,8 @@
 # Infra OpenTelemetry Collector config
 
-Fragments under this directory are synced by Fleet `gitRef` `org-otelcol` to
-`/etc/otelcol/config.d/00-infra/`. Owner fragments land in `50-owner/` from
-`owners/<owner>/<app>/otel/`.
+Path: `infra-config/fedora-bootc-fleet/otelcol/`. Synced by Fleet `gitRef`
+`org-otelcol` to `/etc/otelcol/config.d/00-infra/`. Owner fragments land in
+`50-owner/` from `owners/<owner>/<app>/otel/`.
 
 ## Merge order
 

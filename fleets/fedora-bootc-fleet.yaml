@@ -26,31 +26,31 @@ spec:
           gitRef:
             repository: fleet-config
             targetRevision: main
-            path: /fleets/org-config/fedora-bootc-fleet/spire
+            path: /infra-config/fedora-bootc-fleet/spire
             mountPath: /etc/spire
         - name: org-spiffe-helper
           gitRef:
             repository: fleet-config
             targetRevision: main
-            path: /fleets/org-config/fedora-bootc-fleet/spiffe-helper
+            path: /infra-config/fedora-bootc-fleet/spiffe-helper
             mountPath: /etc/spiffe-helper
         - name: org-vault-agent
           gitRef:
             repository: fleet-config
             targetRevision: main
-            path: /fleets/org-config/fedora-bootc-fleet/vault-agent
+            path: /infra-config/fedora-bootc-fleet/vault-agent
             mountPath: /etc/vault-agent
         - name: org-tmpfiles
           gitRef:
             repository: fleet-config
             targetRevision: main
-            path: /fleets/org-config/fedora-bootc-fleet/tmpfiles.d
+            path: /infra-config/fedora-bootc-fleet/tmpfiles.d
             mountPath: /etc/tmpfiles.d
         - name: org-otelcol
           gitRef:
             repository: fleet-config
             targetRevision: main
-            path: /fleets/org-config/fedora-bootc-fleet/otelcol
+            path: /infra-config/fedora-bootc-fleet/otelcol
             mountPath: /etc/otelcol/config.d/00-infra
         - name: owner-otel
           gitRef:
