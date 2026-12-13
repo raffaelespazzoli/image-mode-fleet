@@ -51,7 +51,7 @@ spec:
             repository: fleet-config
             targetRevision: main
             path: /infra-config/fedora-bootc-fleet/otelcol
-f
+            mountPath: /etc/otelcol/config.d/00-infra
         - name: owner-otel
           gitRef:
             repository: fleet-config
