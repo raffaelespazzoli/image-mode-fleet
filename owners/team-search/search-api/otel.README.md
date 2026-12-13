@@ -1,11 +1,11 @@
 # Owner OTel fragments
 
-Drop `*.yaml` here for extra receivers / processors / pipelines. Synced by Fleet
-`gitRef` to `/etc/otelcol/config.d/50-owner` (not FetchIt).
+Drop `*.yaml` under `otel/etc/otelcol/config.d/50-owner/` (guest path mirrors the
+tree; no `mountPath`). Synced by Fleet `gitRef` `owner-otel`.
 
 **Allowed top-level keys:** `receivers`, `processors`, `service` (pipelines only).
 
-**Forbidden:** top-level `exporters` / `connectors`. Pipeline `exporters` must be
-`nop/metrics` and/or `nop/logs` only (infra owns sinks).
+**Forbidden:** top-level `exporters` / `connectors`. Pipeline exporters must be
+`nop/metrics` and/or `nop/logs` only.
 
-See [`infra-config/fedora-bootc-fleet/otelcol/README.md`](../../../../infra-config/fedora-bootc-fleet/otelcol/README.md).
+See `infra-config/otelcol.README.md`.

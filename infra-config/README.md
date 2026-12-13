@@ -1,18 +1,18 @@
 # Infrastructure guest settings (per fleet)
 
-Layout: `infra-config/<fleet-name>/<configuration-fragment>/`
+Layout: `infra-config/<fleet-name>/etc/<…>` — paths under `etc/` are written to the
+guest as `/etc/…`. Kept **outside** `fleets/` so ResourceSync only parses Fleet CRDs.
 
-Kept **outside** `fleets/` so ResourceSync (`path: /fleets`, `type: fleet`) only
-parses Fleet CRDs. Fragments are delivered by Fleet `gitRef`s.
+Do **not** rely on `gitRef.mountPath` with this RHEM/FlightCTL version: it is dropped
+when the Fleet template is rendered onto Devices, so files would land on read-only `/`.
 
 | Fragment | Guest path |
 |----------|------------|
-| `spire` | `/etc/spire` |
-| `spiffe-helper` | `/etc/spiffe-helper` |
-| `vault-agent` | `/etc/vault-agent` |
-| `tmpfiles.d` | `/etc/tmpfiles.d` |
-| `otelcol` | `/etc/otelcol/config.d/00-infra` |
+| `etc/spire` | `/etc/spire` |
+| `etc/spiffe-helper` | `/etc/spiffe-helper` |
+| `etc/vault-agent` | `/etc/vault-agent` |
+| `etc/tmpfiles.d` | `/etc/tmpfiles.d` |
+| `etc/otelcol/config.d/00-infra` | `/etc/otelcol/config.d/00-infra` |
+| `etc/flightctl/hooks.d/…` | `/etc/flightctl/hooks.d/…` |
 
-Platform Quadlets (spire-agent, spiffe-helper, vault-agent, node-exporter, otelcol,
-fetchit) are FlightCTL `applications` on the Fleet. Owner workloads and owner OTel
-fragments live under `owners/<owner>/<app>/`.
+Owner OTel fragments: `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner/`.
