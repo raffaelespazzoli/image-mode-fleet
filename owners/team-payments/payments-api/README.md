@@ -1,7 +1,7 @@
 # payments-api
 
-Owner workloads for this VM live under `quadlet/`. FetchIt (rootless) deploys every
-`*.container` / supporting file in that directory on a schedule. Add another app by
-adding another unit file in `quadlet/` — no Fleet or FetchIt config change.
+- `quadlet/`: FetchIt (rootless) deploys every `*.container` / supporting file on a schedule.
+- `otel/`: optional OTel fragments (Fleet gitRef). Receivers/processors/pipelines only;
+  pipeline exporters must be `nop/metrics` / `nop/logs`.
 
-Infra (Spire/Vault/FetchIt engine) is managed by FlightCTL Fleet `fedora-bootc-fleet`.
+Infra (Spire/Vault/node-exporter/otelcol/FetchIt) is managed by Fleet `fedora-bootc-fleet`.

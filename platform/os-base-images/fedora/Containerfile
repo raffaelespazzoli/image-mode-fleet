@@ -18,10 +18,12 @@ RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
       qemu-guest-agent \
       openssh-server \
       cloud-init \
-      podman && \
+      podman \
+      audit && \
     dnf -y clean all && \
     ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
-    systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service
+    systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service auditd.service && \
+    mkdir -p /var/log/journal
 
 # Platform agent users (match Quadlet User= in fedora-bootc-fleet applications).
 RUN groupadd -g 10001 spire && \
@@ -48,6 +50,7 @@ RUN groupadd -g ${OWNER_GID} owner && \
     chown -R owner:owner /home/owner && \
     chmod 0750 /home/owner/.fetchit
 
-# Virtiofs mount points; tmpfiles; FlightCTL path-conditional hooks.
+# Virtiofs mount points; tmpfiles; FlightCTL path-conditional hooks; otelcol start wrapper.
 COPY etc/ /etc/
 COPY usr/ /usr/
+RUN chmod 0755 /usr/libexec/org/otelcol-start.sh

@@ -1,0 +1,4 @@
+# Only infra may define exporters (sinks). Demo null sink.
+exporters:
+  nop/metrics:
+  nop/logs:

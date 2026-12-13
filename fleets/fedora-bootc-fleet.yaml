@@ -2,8 +2,8 @@
 # ResourceSync reads this directory. Member VMs carry labels
 # fleet=fedora-bootc-fleet, owner=<team>, app=<app> (std-vm `fleet` value).
 #
-# Infra (this Fleet): OS, Spire/Vault apps, FetchIt bootstrap.
-# Owners: rootless FetchIt quadlet method → owners/<owner>/<app>/quadlet/ (no ConfigReload).
+# Infra (this Fleet): OS, Spire/Vault, node-exporter, otelcol (nop sinks), FetchIt bootstrap.
+# Owners: rootless FetchIt → owners/<owner>/<app>/quadlet/; OTel fragments → …/otel/ (no exporters).
 apiVersion: flightctl.io/v1beta1
 kind: Fleet
 metadata:
@@ -46,6 +46,18 @@ spec:
             targetRevision: main
             path: /fleets/org-config/fedora-bootc-fleet/tmpfiles.d
             mountPath: /etc/tmpfiles.d
+        - name: org-otelcol
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /fleets/org-config/fedora-bootc-fleet/otelcol
+            mountPath: /etc/otelcol/config.d/00-infra
+        - name: owner-otel
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /owners/{{ index .metadata.labels "owner" }}/{{ index .metadata.labels "app" }}/otel
+            mountPath: /etc/otelcol/config.d/50-owner
         # Fixed FetchIt config (no ConfigReload). Owners only change Git under targetPath.
         - name: fetchit-config
           inline:
@@ -81,6 +93,7 @@ spec:
                 [Container]
                 Image=ghcr.io/spiffe/spire-agent:1.14.7
                 ContainerName=spire-agent
+                Network=host
                 PodmanArgs=--pid=host
                 User=10001:10001
                 Volume=/var/run/secret/spire:/etc/spire/bootstrap:ro,z
@@ -144,6 +157,60 @@ spec:
 
                 [Service]
                 Restart=on-failure
+
+                [Install]
+                WantedBy=multi-user.target default.target
+        - name: node-exporter
+          appType: quadlet
+          inline:
+            - path: node-exporter.container
+              content: |
+                [Unit]
+                Description=Prometheus node_exporter (host metrics)
+                Wants=network-online.target
+                After=network-online.target
+
+                [Container]
+                Image=quay.io/prometheus/node-exporter:v1.9.1
+                ContainerName=node-exporter
+                Network=host
+                Volume=/proc:/host/proc:ro
+                Volume=/sys:/host/sys:ro
+                Volume=/:/host:ro,rslave
+                Exec=--path.procfs=/host/proc --path.sysfs=/host/sys --path.rootfs=/host --web.listen-address=127.0.0.1:9100
+
+                [Service]
+                Restart=on-failure
+                RestartSec=10s
+
+                [Install]
+                WantedBy=multi-user.target default.target
+        - name: otelcol
+          appType: quadlet
+          inline:
+            - path: otelcol.container
+              content: |
+                [Unit]
+                Description=OpenTelemetry Collector (infra + owner fragments, nop sinks)
+                Wants=network-online.target
+                After=network-online.target node-exporter.service spire-agent.service
+                ConditionPathExists=/usr/libexec/org/otelcol-start.sh
+
+                [Container]
+                Image=otel/opentelemetry-collector-contrib@sha256:85ac41c2db88d0df9bd6145e608a3cb023f5d8443868adbfbbf66efb51087917
+                ContainerName=otelcol
+                Network=host
+                Entrypoint=/usr/libexec/org/otelcol-start.sh
+                Volume=/usr/libexec/org/otelcol-start.sh:/usr/libexec/org/otelcol-start.sh:ro
+                Volume=/etc/otelcol:/etc/otelcol:ro
+                Volume=/var/log/audit:/var/log/audit:ro
+                Volume=/var/log/journal:/var/log/journal:ro
+                Volume=/run/log/journal:/run/log/journal:ro
+                Volume=/:/host:ro,rslave
+
+                [Service]
+                Restart=on-failure
+                RestartSec=15s
 
                 [Install]
                 WantedBy=multi-user.target default.target
