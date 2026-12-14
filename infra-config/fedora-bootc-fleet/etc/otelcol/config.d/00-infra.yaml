@@ -1,0 +1,44 @@
+# Platform OpenTelemetry Collector config (single file; merged with 50-owner.yaml).
+# Only infra defines exporters (nop sinks for demo).
+
+exporters:
+  nop/metrics:
+  nop/logs:
+
+receivers:
+  prometheus/node:
+    config:
+      scrape_configs:
+        - job_name: node-exporter
+          scrape_interval: 30s
+          static_configs:
+            - targets: ["127.0.0.1:9100"]
+
+  prometheus/spire:
+    config:
+      scrape_configs:
+        - job_name: spire-agent
+          scrape_interval: 30s
+          metrics_path: /
+          static_configs:
+            - targets: ["127.0.0.1:9988"]
+
+  journald:
+    root_path: /host
+    directory: /var/log/journal
+    journalctl_path: /usr/bin/journalctl
+    start_at: end
+
+  filelog/audit:
+    include:
+      - /var/log/audit/audit.log
+    start_at: end
+
+service:
+  pipelines:
+    metrics/infra:
+      receivers: [prometheus/node, prometheus/spire]
+      exporters: [nop/metrics]
+    logs/infra:
+      receivers: [journald, filelog/audit]
+      exporters: [nop/logs]

@@ -1,6 +1,0 @@
-# Overrides the broken capitalised-key copy under /usr/lib/flightctl/hooks.d/.
-- if:
-    - path: /etc/tmpfiles.d/
-      op: [created, updated, removed]
-  run: /usr/bin/systemd-tmpfiles --create
-  timeout: 60s

@@ -1,6 +1,0 @@
-# Linux audit log (auditd).
-receivers:
-  filelog/audit:
-    include:
-      - /var/log/audit/audit.log
-    start_at: end

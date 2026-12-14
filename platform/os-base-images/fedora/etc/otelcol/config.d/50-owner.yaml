@@ -1,0 +1,3 @@
+# Stub overwritten by Fleet owner-otel gitRef when present.
+# Owners may add receivers / processors / pipelines only; use infra nop exporters.
+receivers: {}

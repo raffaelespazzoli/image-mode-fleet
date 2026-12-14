@@ -1,7 +1,7 @@
 enrollment-service:
   authentication:
-    client-certificate: /var/run/secret/flightctl/tls.crt
-    client-key: /var/run/secret/flightctl/tls.key
+    client-certificate: /var/lib/flightctl/certs/tls.crt
+    client-key: /var/lib/flightctl/certs/tls.key
   service:
     server: https://agent-api.apps.etl7.ocp.rht-labs.com/
-    certificate-authority: /var/run/secret/flightctl/ca.crt
+    certificate-authority: /var/lib/flightctl/certs/ca.crt

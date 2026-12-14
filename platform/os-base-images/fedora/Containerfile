@@ -2,7 +2,7 @@ FROM quay.io/fedora/fedora-bootc:44
 
 # FlightCTL agent + guest tools for OpenShift Virtualization.
 # Enrollment certs are NOT baked in: agent config points at virtiofs mounts
-# under /var/run/secret/flightctl (see etc/flightctl/config.yaml).
+# under /var/lib/flightctl/certs (see etc/flightctl/config.yaml).
 #
 # Fedora 44 ships Podman 5.8.x (required by FetchIt Quadlet; F45/F46 are Podman 6).
 # rpm.flightctl.io publishes Fedora packages through 44 — native releasever works.
@@ -19,13 +19,16 @@ RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
       openssh-server \
       cloud-init \
       podman \
-      audit && \
+      audit \
+      checkpolicy \
+      policycoreutils && \
     dnf -y clean all && \
     ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
     systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service auditd.service && \
     mkdir -p /var/log/journal
 
 # Platform agent users (match Quadlet User= in fedora-bootc-fleet applications).
+# Persistent virtiofs mount points for FlightCTL + SPIRE bootstrap TLS.
 RUN groupadd -g 10001 spire && \
     useradd  -u 10001 -g 10001 -r -s /sbin/nologin spire && \
     groupadd -g 10003 spiffe-consumers && \
@@ -33,9 +36,18 @@ RUN groupadd -g 10001 spire && \
     usermod  -aG spiffe-consumers spiffe-helper && \
     useradd  -u 10004 -r -s /sbin/nologin vault-agent-user && \
     usermod  -aG spiffe-consumers vault-agent-user && \
-    mkdir -p /var/lib/spire/data /etc/spire /etc/spiffe-helper /etc/vault-agent && \
+    mkdir -p \
+      /var/lib/flightctl/certs \
+      /var/lib/spire/bootstrap \
+      /var/lib/spire/data \
+      /etc/spire \
+      /etc/spiffe-helper \
+      /etc/vault-agent \
+      /etc/otelcol/config.d && \
     chown spire:spire /var/lib/spire/data && \
-    chmod 0755 /etc/spire /etc/spiffe-helper /etc/vault-agent
+    chmod 0755 /var/lib/flightctl /var/lib/flightctl/certs \
+      /var/lib/spire /var/lib/spire/bootstrap \
+      /etc/spire /etc/spiffe-helper /etc/vault-agent /etc/otelcol /etc/otelcol/config.d
 
 # Rootless owner user for FetchIt-managed Quadlets (disjoint from rootful Spire/Vault).
 RUN groupadd -g ${OWNER_GID} owner && \
@@ -50,7 +62,17 @@ RUN groupadd -g ${OWNER_GID} owner && \
     chown -R owner:owner /home/owner && \
     chmod 0750 /home/owner/.fetchit
 
-# Virtiofs mount points; tmpfiles; FlightCTL path-conditional hooks; otelcol start wrapper.
+# FlightCTL config, otel owner stub; SELinux module for virtiofs ConditionPathExists.
 COPY etc/ /etc/
 COPY usr/ /usr/
-RUN chmod 0755 /usr/libexec/org/otelcol-start.sh
+COPY selinux/org_virtiofs_secrets.te /tmp/org_virtiofs_secrets.te
+# Build SELinux .pp at image build time; load on first boot (semodule often fails in build roots).
+RUN chmod 0755 /usr/libexec/org/org-selinux-modules.sh && \
+    systemctl enable org-selinux-modules.service && \
+    mkdir -p /usr/share/selinux/packages && \
+    checkmodule -M -m -o /tmp/org_virtiofs_secrets.mod /tmp/org_virtiofs_secrets.te && \
+    semodule_package -o /usr/share/selinux/packages/org_virtiofs_secrets.pp \
+      -m /tmp/org_virtiofs_secrets.mod && \
+    rm -f /tmp/org_virtiofs_secrets.te /tmp/org_virtiofs_secrets.mod && \
+    dnf -y remove checkpolicy && \
+    dnf -y clean all

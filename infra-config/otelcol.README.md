@@ -1,41 +1,38 @@
 # Infra OpenTelemetry Collector config
 
-Synced tree: `infra-config/fedora-bootc-fleet/etc/otelcol/config.d/00-infra/`
-(via Fleet `gitRef` `infra-config`). Owner fragments:
-`owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner/`.
+Synced as a single platform file:
 
+`infra-config/fedora-bootc-fleet/etc/otelcol/config.d/00-infra.yaml`
+→ guest `/etc/otelcol/config.d/00-infra.yaml`
 
-## Merge order
+Owner file (Fleet `owner-otel` gitRef):
 
-`/usr/libexec/org/otelcol-start.sh` validates owner YAML, then runs:
+`owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`
+→ guest `/etc/otelcol/config.d/50-owner.yaml`
+
+## Merge
+
+The otelcol Quadlet passes both files ([Collector multi-config](https://opentelemetry.io/docs/collector/configuration/)):
 
 ```text
 otelcol-contrib \
-  --config=file:/etc/otelcol/config.d/00-infra/<sorted>.yaml \
-  --config=file:/etc/otelcol/config.d/50-owner/<sorted>.yaml
+  --config=file:/etc/otelcol/config.d/00-infra.yaml \
+  --config=file:/etc/otelcol/config.d/50-owner.yaml
 ```
 
-OTel deep-merges configs in that order.
+OTel deep-merges them in that order. No start wrapper script.
 
-## Infra files
+## Infra file
 
-| File | Role |
-|------|------|
-| `00-exporters.yaml` | **Only** place that defines exporters (`nop/metrics`, `nop/logs`) |
-| `10-node-exporter.yaml` | Scrape `127.0.0.1:9100` |
-| `20-spire.yaml` | Scrape SPIRE Prometheus `127.0.0.1:9988` (`metrics_path: /`) |
-| `30-journal.yaml` | `journald` via host `journalctl` (`root_path: /host`) |
-| `40-audit.yaml` | `filelog` on `/var/log/audit/audit.log` |
-| `90-pipelines.yaml` | Infra pipelines → nop sinks |
+Defines **exporters** (`nop/metrics`, `nop/logs`), infra receivers (node_exporter, SPIRE, journal, audit), and infra pipelines.
 
 ## Sink lockdown
 
-Owners must not define top-level `exporters` or `connectors`. If an owner pipeline
-lists exporters, only `nop/metrics` and `nop/logs` are allowed. Enforcement is in
-`otelcol-start.sh` at container start (Git CODEOWNERS still protects which trees
-humans can edit).
+Owners must not define top-level `exporters` or `connectors`. Prefer
+`exporters: [nop/metrics]` / `[nop/logs]` in owner pipelines. Enforced via Git
+CODEOWNERS / review (not at container start).
 
-## Example owner fragment
+## Example owner file
 
 ```yaml
 receivers:

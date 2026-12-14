@@ -63,7 +63,7 @@ spec:
                 Description=SPIRE Agent (x509pop attestation)
                 Wants=network-online.target
                 After=network-online.target
-                ConditionPathExists=/var/run/secret/spire/tls.crt
+                ConditionPathExists=/var/lib/spire/bootstrap/tls.crt
 
                 [Container]
                 Image=ghcr.io/spiffe/spire-agent:1.14.7
@@ -71,13 +71,16 @@ spec:
                 Network=host
                 PodmanArgs=--pid=host
                 User=10001:10001
-                Volume=/var/run/secret/spire:/etc/spire/bootstrap:ro,z
+                Volume=/var/lib/spire/bootstrap:/etc/spire/bootstrap:ro,z
                 Volume=/run/spire/sockets:/run/spire/sockets:z
                 Volume=/etc/spire/agent.conf:/etc/spire/agent.conf:ro,z
                 Volume=/var/lib/spire/data:/opt/spire/data:z
                 Exec=-config /etc/spire/agent.conf
 
                 [Service]
+                RuntimeDirectory=spire/sockets
+                RuntimeDirectoryMode=0755
+                ExecStartPre=+/usr/bin/chown -R 10001:10001 /run/spire
                 Restart=on-failure
                 RestartSec=10s
 
@@ -99,11 +102,14 @@ spec:
                 PodmanArgs=--pid=host
                 User=10002:10003
                 Volume=/run/spire/sockets:/run/spire/sockets:ro,z
-                Volume=/var/run/secrets/spiffe:/var/run/secrets/spiffe:z
+                Volume=/run/secrets/spiffe:/run/secrets/spiffe:z
                 Volume=/etc/spiffe-helper/helper.conf:/etc/spiffe-helper/helper.conf:ro,z
                 Exec=-config /etc/spiffe-helper/helper.conf
 
                 [Service]
+                RuntimeDirectory=secrets/spiffe
+                RuntimeDirectoryMode=0750
+                ExecStartPre=+/usr/bin/chown -R 10002:10003 /run/secrets/spiffe
                 Restart=on-failure
                 RestartSec=10s
 
@@ -125,12 +131,15 @@ spec:
                 Environment=SKIP_SETCAP=1
                 User=10004
                 GroupAdd=10003
-                Volume=/var/run/secrets/spiffe:/var/run/secrets/spiffe:ro,z
-                Volume=/var/run/vault:/var/run/vault:z
+                Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro,z
+                Volume=/run/vault:/run/vault:z
                 Volume=/etc/vault-agent/agent.hcl:/etc/vault-agent/agent.hcl:ro,z
                 Exec=vault agent -config=/etc/vault-agent/agent.hcl
 
                 [Service]
+                RuntimeDirectory=vault
+                RuntimeDirectoryMode=0750
+                ExecStartPre=+/usr/bin/chown -R 10004:10004 /run/vault
                 Restart=on-failure
 
                 [Install]
@@ -166,22 +175,22 @@ spec:
             - path: otelcol.container
               content: |
                 [Unit]
-                Description=OpenTelemetry Collector (infra + owner fragments, nop sinks)
+                Description=OpenTelemetry Collector (infra + owner configs, nop sinks)
                 Wants=network-online.target
-                After=network-online.target node-exporter.service spire-agent.service
-                ConditionPathExists=/usr/libexec/org/otelcol-start.sh
+                After=network-online.target
+                ConditionPathExists=/etc/otelcol/config.d/00-infra.yaml
+                ConditionPathExists=/etc/otelcol/config.d/50-owner.yaml
 
                 [Container]
                 Image=otel/opentelemetry-collector-contrib@sha256:85ac41c2db88d0df9bd6145e608a3cb023f5d8443868adbfbbf66efb51087917
                 ContainerName=otelcol
                 Network=host
-                Entrypoint=/usr/libexec/org/otelcol-start.sh
-                Volume=/usr/libexec/org/otelcol-start.sh:/usr/libexec/org/otelcol-start.sh:ro
                 Volume=/etc/otelcol:/etc/otelcol:ro
                 Volume=/var/log/audit:/var/log/audit:ro
                 Volume=/var/log/journal:/var/log/journal:ro
                 Volume=/run/log/journal:/run/log/journal:ro
                 Volume=/:/host:ro,rslave
+                Exec=--config=file:/etc/otelcol/config.d/00-infra.yaml --config=file:/etc/otelcol/config.d/50-owner.yaml
 
                 [Service]
                 Restart=on-failure
@@ -200,10 +209,9 @@ spec:
               content: |
                 [Unit]
                 Description=FetchIt owner-workload GitOps engine
-                Wants=network-online.target
-                After=network-online.target
+                Wants=network-online.target user@1050.service
+                After=network-online.target user@1050.service
                 ConditionPathExists=/home/owner/.fetchit/config.yaml
-                ConditionPathExists=/run/user/1050/podman/podman.sock
 
                 [Container]
                 Image=quay.io/fetchit/fetchit@sha256:e7d54427c96cdf4b5ede8205a9a0d80d1b5da00d7d9f5ac2bc9a70568372f133

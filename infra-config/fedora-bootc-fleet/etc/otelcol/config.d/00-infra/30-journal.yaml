@@ -1,7 +1,0 @@
-# Host journal via host journalctl (required by journald receiver in a container).
-receivers:
-  journald:
-    root_path: /host
-    directory: /var/log/journal
-    journalctl_path: /usr/bin/journalctl
-    start_at: end

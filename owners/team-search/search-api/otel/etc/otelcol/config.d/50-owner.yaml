@@ -1,0 +1,3 @@
+# Owner OTel additions (receivers / processors / pipelines only).
+# Use exporters nop/metrics or nop/logs defined by infra 00-infra.yaml.
+receivers: {}

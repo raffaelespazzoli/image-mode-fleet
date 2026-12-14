@@ -1,7 +1,7 @@
 # Fedora OS base image
 
 Fedora **44** bootc with `flightctl-agent`, guest tools, Podman **5.8.x** (FetchIt Quadlet),
-and virtiofs-oriented FlightCTL config (`/var/run/secret/flightctl/{tls.crt,tls.key,ca.crt}`).
+and virtiofs-oriented FlightCTL config (`/var/lib/flightctl/certs/{tls.crt,tls.key,ca.crt}`).
 Certs are not baked in.
 
 ## Local build
@@ -75,5 +75,16 @@ podman push "${DISK}"
 
 | Mount path | Filenames | Purpose |
 |------------|-----------|---------|
-| `/var/run/secret/flightctl` | `tls.crt`, `tls.key`, `ca.crt` | FlightCTL enrollment |
-| `/var/run/secret/spire` | `tls.crt`, `tls.key`, `ca.crt` | SPIRE x509pop bootstrap |
+| `/var/lib/flightctl/certs` | `tls.crt`, `tls.key`, `ca.crt` | FlightCTL enrollment |
+| `/var/lib/spire/bootstrap` | `tls.crt`, `tls.key`, `ca.crt` | SPIRE x509pop bootstrap |
+
+## Runtime directories and SELinux
+
+- Persistent trees (`/var/lib/flightctl/certs`, `/var/lib/spire/…`, `/etc/spire`, `/etc/otelcol/…`,
+  home trees) are created in the Containerfile.
+- App ephemeral dirs under `/run` (SPIRE sockets, SPIFFE SVIDs, vault token) are created by each
+  Quadlet via systemd `RuntimeDirectory=` (see Fleet applications).
+- Owner rootless Podman uses `/run/user/1050` from linger + `user@1050.service`.
+- SELinux module `org_virtiofs_secrets` (built into the image, installed on first boot by
+  `org-selinux-modules.service`) allows systemd (`init_t`) to read virtiofs-mounted TLS material
+  so `ConditionPathExists` on `/var/lib/spire/bootstrap/tls.crt` works.

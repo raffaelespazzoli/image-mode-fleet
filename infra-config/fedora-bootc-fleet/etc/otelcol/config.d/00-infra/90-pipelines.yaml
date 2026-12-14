@@ -1,8 +1,0 @@
-service:
-  pipelines:
-    metrics/infra:
-      receivers: [prometheus/node, prometheus/spire]
-      exporters: [nop/metrics]
-    logs/infra:
-      receivers: [journald, filelog/audit]
-      exporters: [nop/logs]

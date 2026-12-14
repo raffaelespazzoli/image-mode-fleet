@@ -11,8 +11,9 @@ when the Fleet template is rendered onto Devices, so files would land on read-on
 | `etc/spire` | `/etc/spire` |
 | `etc/spiffe-helper` | `/etc/spiffe-helper` |
 | `etc/vault-agent` | `/etc/vault-agent` |
-| `etc/tmpfiles.d` | `/etc/tmpfiles.d` |
-| `etc/otelcol/config.d/00-infra` | `/etc/otelcol/config.d/00-infra` |
-| `etc/flightctl/hooks.d/…` | `/etc/flightctl/hooks.d/…` |
+| `etc/otelcol/config.d/00-infra.yaml` | `/etc/otelcol/config.d/00-infra.yaml` |
 
-Owner OTel fragments: `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner/`.
+Virtiofs TLS mounts (std-vm cloud-init): `/var/lib/flightctl/certs`, `/var/lib/spire/bootstrap`
+(baked empty in the OS image). App `/run` dirs come from Quadlet `RuntimeDirectory=`.
+
+Owner OTel: `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`.

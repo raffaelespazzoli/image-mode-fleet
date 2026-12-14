@@ -10,8 +10,8 @@ VMs join Flight Control fleet `fedora-bootc-fleet` ([`fleets/fedora-bootc-fleet.
 **Infra (Fleet):**
 
 1. Platform config (`infra-config/fedora-bootc-fleet/…`) via `gitRef`s onto final paths
-   (`/etc/spire`, `/etc/spiffe-helper`, `/etc/vault-agent`, `/etc/tmpfiles.d`,
-   `/etc/otelcol/config.d/00-infra`).
+   (`/etc/spire`, `/etc/spiffe-helper`, `/etc/vault-agent`,
+   `/etc/otelcol/config.d/00-infra.yaml`).
 2. Rootful FlightCTL `applications`: spire-agent, spiffe-helper, vault-agent,
    **node-exporter**, **otelcol**, **fetchit**.
 3. Templated FetchIt config (`fetchit-config` inline) at `/home/owner/.fetchit/config.yaml` —
@@ -23,7 +23,7 @@ VMs join Flight Control fleet `fedora-bootc-fleet` ([`fleets/fedora-bootc-fleet.
 
 - Workloads: `owners/<owner>/<app>/quadlet/` via FetchIt (rootless Podman, UID 1050).
 - Optional OTel: `owners/<owner>/<app>/otel/` via Fleet `gitRef` →
-  `/etc/otelcol/config.d/50-owner` (receivers / processors / pipelines only; sinks locked).
+  `/etc/otelcol/config.d/50-owner.yaml` (receivers / processors / pipelines only; sinks locked via Git).
 
 OS image: **Fedora 44** bootc (Podman 5.8.x — required by FetchIt Quadlet). Built via Shipwright;
 golden refresher CronJob keeps the CDI `DataSource` current.
@@ -34,7 +34,7 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 |------|-------|---------|
 | Argo CD | `vms/` (`.chart/std-vm`), `platform/*` | KubeVirt VMs, SPIRE Certificate, enrollment Job + auto-approver, SPIRE registration, Repository + ResourceSync, OS build + golden `DataSource` |
 | Flight Control `ResourceSync` | `fleets/` | Fleet(s) |
-| Flight Control Fleet `gitRef` | `owners/<owner>/<app>/otel/` | Owner OTel fragments → `/etc/otelcol/…/50-owner` |
+| Flight Control Fleet `gitRef` | `owners/<owner>/<app>/otel/` | Owner OTel → `/etc/otelcol/config.d/50-owner.yaml` |
 | FetchIt (on each VM) | `owners/<owner>/<app>/quadlet/` | Owner Quadlet workloads (rootless) |
 
 ## Layout
@@ -42,11 +42,11 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - `fleets/fedora-bootc-fleet.yaml`: Fleet (platform gitRefs + applications + FetchIt config).
 - `infra-config/<fleet>/etc/…`: platform config (guest paths; no mountPath) — not under `fleets/`.
 - `platform/os-base-images/fedora/`: Fedora **44** Containerfile, Shipwright, golden refresher;
-  bakes `/usr/libexec/org/otelcol-start.sh` and auditd.
+  bakes runtime-dir oneshot, virtiofs SELinux module, and auditd.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync, enrollment auto-approver.
 - `platform/spire-registration/`: registers each std-vm SPIRE bootstrap Secret.
 - `owners/<owner>/<app>/quadlet/`: owner workload bundles (FetchIt).
-- `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner/`: optional collector fragments (no exporters).
+- `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`: optional collector additions (no exporters).
 - `.chart/std-vm/`, `vms/`, `ci/`: as before.
 
 ## Everyday changes
@@ -69,7 +69,7 @@ golden refresher CronJob keeps the CDI `DataSource` current.
    - `owner` linger + `/run/user/1050/podman/podman.sock` present.
    - FetchIt logs show the owner `quadlet/` bundle applying; user systemd has the owner units.
    - Optional: add a second `.container` under that VM's `quadlet/` and confirm it appears without Fleet edits.
-   - Optional: add an owner `otel/*.yaml` scrape; confirm otelcol starts (rejects owner `exporters:`).
+   - Optional: edit owner `otel/.../50-owner.yaml` scrape; confirm otelcol starts.
 
 ## Caveats
 

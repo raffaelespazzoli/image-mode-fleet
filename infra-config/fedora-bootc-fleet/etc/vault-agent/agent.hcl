@@ -7,14 +7,14 @@ auto_auth {
   method "jwt" {
     mount_path = "auth/spire-jwt/spire-jwt"
     config = {
-      path                     = "/var/run/secrets/spiffe/jwt-svid.token"
+      path                     = "/run/secrets/spiffe/jwt-svid.token"
       role                     = "spire-vm-role"
       remove_jwt_after_reading = false
     }
   }
   sink "file" {
     config = {
-      path = "/var/run/vault/token"
+      path = "/run/vault/token"
     }
   }
 }
