@@ -74,5 +74,7 @@ RUN chmod 0755 /usr/libexec/org/org-selinux-modules.sh && \
     semodule_package -o /usr/share/selinux/packages/org_virtiofs_secrets.pp \
       -m /tmp/org_virtiofs_secrets.mod && \
     rm -f /tmp/org_virtiofs_secrets.te /tmp/org_virtiofs_secrets.mod && \
-    dnf -y remove checkpolicy && \
+    # --no-autoremove: plain `dnf remove checkpolicy` also yanked cloud-init +
+    # flightctl-agent (bootc layers forget install "reasons").
+    dnf -y remove --no-autoremove checkpolicy && \
     dnf -y clean all
