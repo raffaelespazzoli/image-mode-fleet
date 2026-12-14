@@ -13,9 +13,9 @@ spec:
     matchLabels:
       fleet: fedora-bootc-fleet
   rolloutPolicy:
-    defaultUpdateTimeout: 1h
+    defaultUpdateTimeout: 15m
     disruptionBudget:
-      maxUnavailable: 1
+      maxUnavailable: 4
   template:
     spec:
       os:
