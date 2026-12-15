@@ -195,6 +195,10 @@ spec:
                 Image=otel/opentelemetry-collector-contrib@sha256:5901567d6f684547bafee53f02403869b5655e13a4e0af65aa6ae9f6301075d9
                 ContainerName=otelcol
                 Network=host
+                # Root + caps: chroot to /host for journalctl; read root-owned journal/audit.
+                User=0
+                AddCapability=SYS_CHROOT
+                AddCapability=DAC_READ_SEARCH
                 Volume=/etc/otelcol:/etc/otelcol:ro
                 Volume=/var/log/audit:/var/log/audit:ro
                 Volume=/var/log/journal:/var/log/journal:ro
