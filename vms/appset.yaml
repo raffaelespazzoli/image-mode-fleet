@@ -19,8 +19,8 @@ spec:
     metadata:
       name: 'vm-{{path[1]}}-{{path.basename}}'
       annotations:
-        # Refresh when the VM overlay or the shared std-vm chart changes.
-        argocd.argoproj.io/manifest-generate-paths: .;../../../.chart/std-vm
+        # Refresh when the VM overlay or shared charts change.
+        argocd.argoproj.io/manifest-generate-paths: .;../../../.chart/std-vm;../../../.chart/vault-jwt-role
       finalizers:
         - resources-finalizer.argocd.argoproj.io
     spec:

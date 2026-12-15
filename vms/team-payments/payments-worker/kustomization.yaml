@@ -13,3 +13,10 @@ helmCharts:
       fleet: fedora-bootc-fleet
       owner: team-payments
       app: payments-worker
+  - name: vault-jwt-role
+    releaseName: payments-worker-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: payments-worker-01
+      owner: team-payments
+      app: payments-worker

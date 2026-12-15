@@ -1,0 +1,24 @@
+# vault-config-operator Authentication stanza (kube auth into Vault).
+# CR must land in vault-admin so this SA is vault-admin/default.
+authentication:
+  path: etl7
+  role: vault-admin
+  serviceAccount:
+    name: default
+
+jwtAuthPath: spire-jwt/spire-jwt
+
+trustDomain: etl7.ocp.rht-labs.com
+
+# Per-VM identity (required). Role name defaults to `name` (Vault login role).
+name: ""
+owner: ""
+app: ""
+
+# Optional overrides
+roleName: ""
+spiffeID: ""
+tokenPolicies:
+  - experiment-read
+tokenTTL: "1h"
+tokenMaxTTL: "24h"

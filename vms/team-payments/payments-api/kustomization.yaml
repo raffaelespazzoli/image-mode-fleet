@@ -13,3 +13,11 @@ helmCharts:
       fleet: fedora-bootc-fleet
       owner: team-payments
       app: payments-api
+  # JWTOIDCAuthEngineRole must live in vault-admin (operator SA). Same VM identity.
+  - name: vault-jwt-role
+    releaseName: payments-api-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: payments-api-01
+      owner: team-payments
+      app: payments-api

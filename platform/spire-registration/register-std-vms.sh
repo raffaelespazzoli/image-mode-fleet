@@ -1,14 +1,16 @@
 #!/bin/bash
 # Idempotently create SPIRE workload entries for every std-vm bootstrap Secret.
 # parentID is derived from the leaf cert SHA1 fingerprint (x509pop).
+# spiffeID is derived from Secret labels: spiffe://<td>/vms/<owner>/<app>/<name>
 set -euo pipefail
 
 ZTWIM_NS="${ZTWIM_NS:?}"
 TRUST_DOMAIN="${TRUST_DOMAIN:?}"
-WORKLOAD_SPIFFE_ID="${WORKLOAD_SPIFFE_ID:?}"
 SPIFFE_HELPER_UID="${SPIFFE_HELPER_UID:?}"
 JWT_SVID_TTL="${JWT_SVID_TTL:?}"
 SECRET_LABEL="${SECRET_LABEL:?}"
+# Optional override for a single shared ID (tests only). Empty = per-VM from labels.
+WORKLOAD_SPIFFE_ID="${WORKLOAD_SPIFFE_ID:-}"
 
 fingerprint_of_pem() {
   local pem="$1"
@@ -17,6 +19,23 @@ fingerprint_of_pem() {
   else
     printf '%s\n' "$pem" | awk '/BEGIN CERTIFICATE/{f=1;next}/END CERTIFICATE/{f=0;exit}f' | base64 -d | sha1sum | awk '{print $1}'
   fi
+}
+
+workload_spiffe_id_for_secret() {
+  local ns="$1" name="$2"
+  if [[ -n "${WORKLOAD_SPIFFE_ID}" ]]; then
+    printf '%s\n' "${WORKLOAD_SPIFFE_ID}"
+    return
+  fi
+  local owner app instance
+  owner=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.owner}')
+  app=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app}')
+  instance=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/instance}')
+  if [[ -z "${owner}" || -z "${app}" || -z "${instance}" ]]; then
+    echo "ERROR: ${ns}/${name} missing labels owner/app/app.kubernetes.io/instance (got owner=${owner:-} app=${app:-} instance=${instance:-})" >&2
+    return 1
+  fi
+  printf 'spiffe://%s/vms/%s/%s/%s\n' "${TRUST_DOMAIN}" "${owner}" "${app}" "${instance}"
 }
 
 echo "=== SPIRE registration for std-vm Secrets (${SECRET_LABEL}) ==="
@@ -53,12 +72,17 @@ for ref in "${SECRETS[@]}"; do
     continue
   fi
   PARENT_ID="spiffe://${TRUST_DOMAIN}/spire/agent/x509pop/${FINGERPRINT}"
+  if ! SPIFFE_ID=$(workload_spiffe_id_for_secret "$ns" "$name"); then
+    failed=1
+    continue
+  fi
   echo "parentID=${PARENT_ID}"
+  echo "spiffeID=${SPIFFE_ID}"
 
   EXISTING=$(oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
     "${SPIRE_BIN}" entry show \
     -parentID "${PARENT_ID}" \
-    -spiffeID "${WORKLOAD_SPIFFE_ID}" 2>&1 || true)
+    -spiffeID "${SPIFFE_ID}" 2>&1 || true)
   if echo "${EXISTING}" | grep -q "Found [1-9]"; then
     echo "entry exists — skip"
     continue
@@ -66,7 +90,7 @@ for ref in "${SECRETS[@]}"; do
   if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
     "${SPIRE_BIN}" entry create \
     -parentID "${PARENT_ID}" \
-    -spiffeID "${WORKLOAD_SPIFFE_ID}" \
+    -spiffeID "${SPIFFE_ID}" \
     -selector "unix:uid:${SPIFFE_HELPER_UID}" \
     -jwtSVIDTTL "${JWT_SVID_TTL}"; then
     echo "created"

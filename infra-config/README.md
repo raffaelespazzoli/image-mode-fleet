@@ -10,7 +10,7 @@ when the Fleet template is rendered onto Devices, so files would land on read-on
 |----------|------------|
 | `etc/spire` | `/etc/spire` |
 | `etc/spiffe-helper` | `/etc/spiffe-helper` |
-| `etc/vault-agent` | `/etc/vault-agent` |
+| `etc/vault-agent/ca.crt` | `/etc/vault-agent/ca.crt` (agent.hcl is Fleet inline `vault-agent-hcl`) |
 | `etc/otelcol/config.d/00-infra.yaml` | `/etc/otelcol/config.d/00-infra.yaml` |
 
 Virtiofs TLS mounts (std-vm cloud-init): `/var/lib/secret/flightctl`, `/var/lib/secret/spire`

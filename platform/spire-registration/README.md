@@ -5,8 +5,11 @@ CronJob `spire-registration` (every 5 minutes) lists Secrets labeled
 `Certificate`) and ensures each has a SPIRE workload entry:
 
 - `parentID`: `spiffe://etl7.ocp.rht-labs.com/spire/agent/x509pop/<sha1-fingerprint>`
-- `spiffeID`: `spiffe://etl7.ocp.rht-labs.com/fedora-bootc-fleet/workload`
+- `spiffeID`: `spiffe://etl7.ocp.rht-labs.com/vms/<owner>/<app>/<name>`
+  (from Secret labels `owner`, `app`, `app.kubernetes.io/instance`)
 - selector: `unix:uid:10002` (spiffe-helper)
+
+Example: `spiffe://etl7.ocp.rht-labs.com/vms/team-payments/payments-api/payments-api-01`
 
 Requires `pods/exec` on `spire-server-0` in `zero-trust-workload-identity-manager`.
 
@@ -14,3 +17,7 @@ Requires `pods/exec` on `spire-server-0` in `zero-trust-workload-identity-manage
 oc -n edge-manager create job --from=cronjob/spire-registration register-now
 oc -n edge-manager logs job/register-now
 ```
+
+After changing the spiffeID scheme, delete stale SPIRE entries that still use
+`…/fedora-bootc-fleet/workload` (or wait for agents to pick up new JWTs once the
+new entries exist and helpers renew).

@@ -25,8 +25,8 @@ spec:
                   value: zero-trust-workload-identity-manager
                 - name: TRUST_DOMAIN
                   value: etl7.ocp.rht-labs.com
-                - name: WORKLOAD_SPIFFE_ID
-                  value: spiffe://etl7.ocp.rht-labs.com/fedora-bootc-fleet/workload
+                # Per-VM spiffeID from Secret labels: spiffe://<td>/vms/<owner>/<app>/<name>
+                # Set WORKLOAD_SPIFFE_ID only to force a shared ID (tests).
                 - name: SPIFFE_HELPER_UID
                   value: "10002"
                 - name: JWT_SVID_TTL

@@ -13,3 +13,10 @@ helmCharts:
       fleet: fedora-bootc-fleet
       owner: team-search
       app: search-api
+  - name: vault-jwt-role
+    releaseName: search-api-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: search-api-01
+      owner: team-search
+      app: search-api

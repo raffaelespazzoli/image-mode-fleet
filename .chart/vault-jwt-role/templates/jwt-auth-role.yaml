@@ -1,0 +1,36 @@
+{{- $name := required "values.name is required" .Values.name -}}
+{{- $owner := required "values.owner is required" .Values.owner -}}
+{{- $app := required "values.app is required" .Values.app -}}
+{{- $roleName := .Values.roleName | default $name -}}
+{{- $spiffeID := .Values.spiffeID | default (printf "spiffe://%s/vms/%s/%s/%s" .Values.trustDomain $owner $app $name) -}}
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: {{ $roleName | quote }}
+  namespace: vault-admin
+  labels:
+    app.kubernetes.io/name: vault-jwt-role
+    app.kubernetes.io/instance: {{ $name | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+    owner: {{ $owner | quote }}
+    app: {{ $app | quote }}
+spec:
+  authentication:
+    path: {{ .Values.authentication.path | quote }}
+    role: {{ .Values.authentication.role | quote }}
+    serviceAccount:
+      name: {{ .Values.authentication.serviceAccount.name | quote }}
+  path: {{ .Values.jwtAuthPath | quote }}
+  name: {{ $roleName | quote }}
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - vault
+  # Exact per-VM SPIFFE ID (JWT sub from SPIRE registration).
+  boundSubject: {{ $spiffeID | quote }}
+  boundClaimsType: string
+  tokenPolicies:
+    {{- toYaml .Values.tokenPolicies | nindent 4 }}
+  tokenTTL: {{ .Values.tokenTTL | quote }}
+  tokenMaxTTL: {{ .Values.tokenMaxTTL | quote }}
+  allowedRedirectURIs: []

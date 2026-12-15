@@ -28,6 +28,31 @@ spec:
             repository: fleet-config
             targetRevision: main
             path: /infra-config/fedora-bootc-fleet
+        # Per-VM Vault JWT role name = device alias (matches JWTOIDCAuthEngineRole from vms/… helmCharts).
+        - name: vault-agent-hcl
+          inline:
+            - path: /etc/vault-agent/agent.hcl
+              content: |
+                vault {
+                  address = "https://vault.apps.etl7.ocp.rht-labs.com"
+                  ca_cert = "/etc/vault-agent/ca.crt"
+                }
+
+                auto_auth {
+                  method "jwt" {
+                    mount_path = "auth/spire-jwt/spire-jwt"
+                    config = {
+                      path                     = "/run/secrets/spiffe/jwt-svid.token"
+                      role                     = "{{ index .metadata.labels "alias" }}"
+                      remove_jwt_after_reading = false
+                    }
+                  }
+                  sink "file" {
+                    config = {
+                      path = "/run/vault/token"
+                    }
+                  }
+                }
         - name: owner-otel
           gitRef:
             repository: fleet-config

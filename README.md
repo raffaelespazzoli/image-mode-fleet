@@ -44,7 +44,11 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - `platform/os-base-images/fedora/`: Fedora **44** Containerfile, Shipwright, golden refresher;
   bakes runtime-dir oneshot, virtiofs SELinux module, and auditd.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync, enrollment auto-approver.
-- `platform/spire-registration/`: registers each std-vm SPIRE bootstrap Secret.
+- `platform/spire-registration/`: registers each std-vm SPIRE bootstrap Secret
+  (`spiffe://…/vms/<owner>/<app>/<name>`).
+- `.chart/vault-jwt-role/`: per-VM `JWTOIDCAuthEngineRole` (invoked from
+  `vms/<owner>/<app>/kustomization.yaml` → namespace `vault-admin`).
+- Vault agent role name = device `alias` (Fleet inline `vault-agent-hcl`).
 - `owners/<owner>/<app>/quadlet/`: owner workload bundles (FetchIt).
 - `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`: optional collector additions (no exporters).
 - `.chart/std-vm/`, `vms/`, `ci/`: as before.
@@ -77,5 +81,6 @@ golden refresher CronJob keeps the CDI `DataSource` current.
   `kustomize.buildOptions: --enable-helm --load-restrictor LoadRestrictionsNone`.
 - FetchIt Quadlet requires Podman 5.x (why this image is F44, not F45/F46).
 - Owner Git is trusted for that rootless Podman instance; method set is infra-fixed.
-- Vault JWT `bound_subject` must allow
-  `spiffe://etl7.ocp.rht-labs.com/fedora-bootc-fleet/workload` if auth fails against the demo role.
+- Per-VM Vault JWT role (`boundSubject` =
+  `spiffe://…/vms/<owner>/<app>/<name>`) from `vault-jwt-role` helmCharts in each
+  `vms/…` overlay. Demo role `spire-vm-role` remains for spire-vault-demo only.
