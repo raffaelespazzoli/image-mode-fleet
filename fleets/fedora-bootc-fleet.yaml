@@ -140,7 +140,7 @@ spec:
                 GroupAdd=10003
                 Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro,z
                 Volume=/run/vault:/run/vault:z,U
-                Volume=/etc/vault-agent/agent.hcl:/etc/vault-agent/agent.hcl:ro,z
+                Volume=/etc/vault-agent:/etc/vault-agent:ro,z
                 Exec=vault agent -config=/etc/vault-agent/agent.hcl
 
                 [Service]
@@ -196,9 +196,11 @@ spec:
                 ContainerName=otelcol
                 Network=host
                 # Root + caps: chroot to /host for journalctl; read root-owned journal/audit.
+                # SELinux (container_t) blocks journal/audit even as UID 0 — disable labeling.
                 User=0
                 AddCapability=SYS_CHROOT
                 AddCapability=DAC_READ_SEARCH
+                SecurityLabelDisable=true
                 Volume=/etc/otelcol:/etc/otelcol:ro
                 Volume=/var/log/audit:/var/log/audit:ro
                 Volume=/var/log/journal:/var/log/journal:ro

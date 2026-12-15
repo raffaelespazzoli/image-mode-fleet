@@ -1,6 +1,8 @@
 # Auth + token sink only (no secret templates yet).
 vault {
   address = "https://vault.apps.etl7.ocp.rht-labs.com"
+  # Platform root CA (public); Vault HCL needs a file path, not inline PEM.
+  ca_cert = "/etc/vault-agent/ca.crt"
 }
 
 auto_auth {
