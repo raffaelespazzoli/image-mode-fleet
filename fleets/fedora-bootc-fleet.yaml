@@ -63,7 +63,7 @@ spec:
                 Description=SPIRE Agent (x509pop attestation)
                 Wants=network-online.target
                 After=network-online.target
-                ConditionPathExists=/var/lib/spire/bootstrap/tls.crt
+                ConditionPathExists=/var/lib/secret/spire/tls.crt
 
                 [Container]
                 Image=ghcr.io/spiffe/spire-agent:1.14.7
@@ -71,7 +71,7 @@ spec:
                 Network=host
                 PodmanArgs=--pid=host
                 User=10001:10001
-                Volume=/var/lib/spire/bootstrap:/etc/spire/bootstrap:ro,z
+                Volume=/var/lib/secret/spire:/etc/spire/bootstrap:ro,z
                 Volume=/run/spire/sockets:/run/spire/sockets:z
                 Volume=/etc/spire/agent.conf:/etc/spire/agent.conf:ro,z
                 Volume=/var/lib/spire/data:/opt/spire/data:z

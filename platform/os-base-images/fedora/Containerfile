@@ -1,8 +1,9 @@
 FROM quay.io/fedora/fedora-bootc:44
 
 # FlightCTL agent + guest tools for OpenShift Virtualization.
-# Enrollment certs are NOT baked in: agent config points at virtiofs mounts
-# under /var/lib/flightctl/certs (see etc/flightctl/config.yaml).
+# Enrollment PEMs come from virtiofs at /var/lib/secret/flightctl (see
+# etc/flightctl/config.yaml). Agent identity (agent.key/crt) stays under
+# /var/lib/flightctl/certs — do not mount Secrets there.
 #
 # Fedora 44 ships Podman 5.8.x (required by FetchIt Quadlet; F45/F46 are Podman 6).
 # rpm.flightctl.io publishes Fedora packages through 44 — native releasever works.
@@ -28,7 +29,8 @@ RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
     mkdir -p /var/log/journal
 
 # Platform agent users (match Quadlet User= in fedora-bootc-fleet applications).
-# Persistent virtiofs mount points for FlightCTL + SPIRE bootstrap TLS.
+# /var/lib/secret/{flightctl,spire}: virtiofs TLS Secret mount points (RO).
+# /var/lib/flightctl/certs: writable agent identity (agent.key/crt); not a Secret mount.
 RUN groupadd -g 10001 spire && \
     useradd  -u 10001 -g 10001 -r -s /sbin/nologin spire && \
     groupadd -g 10003 spiffe-consumers && \
@@ -37,16 +39,18 @@ RUN groupadd -g 10001 spire && \
     useradd  -u 10004 -r -s /sbin/nologin vault-agent-user && \
     usermod  -aG spiffe-consumers vault-agent-user && \
     mkdir -p \
+      /var/lib/secret/flightctl \
+      /var/lib/secret/spire \
       /var/lib/flightctl/certs \
-      /var/lib/spire/bootstrap \
       /var/lib/spire/data \
       /etc/spire \
       /etc/spiffe-helper \
       /etc/vault-agent \
       /etc/otelcol/config.d && \
     chown spire:spire /var/lib/spire/data && \
-    chmod 0755 /var/lib/flightctl /var/lib/flightctl/certs \
-      /var/lib/spire /var/lib/spire/bootstrap \
+    chmod 0755 /var/lib/secret /var/lib/secret/flightctl /var/lib/secret/spire \
+      /var/lib/flightctl /var/lib/flightctl/certs \
+      /var/lib/spire \
       /etc/spire /etc/spiffe-helper /etc/vault-agent /etc/otelcol /etc/otelcol/config.d
 
 # Rootless owner user for FetchIt-managed Quadlets (disjoint from rootful Spire/Vault).

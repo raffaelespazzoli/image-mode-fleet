@@ -13,7 +13,8 @@ when the Fleet template is rendered onto Devices, so files would land on read-on
 | `etc/vault-agent` | `/etc/vault-agent` |
 | `etc/otelcol/config.d/00-infra.yaml` | `/etc/otelcol/config.d/00-infra.yaml` |
 
-Virtiofs TLS mounts (std-vm cloud-init): `/var/lib/flightctl/certs`, `/var/lib/spire/bootstrap`
-(baked empty in the OS image). App `/run` dirs come from Quadlet `RuntimeDirectory=`.
+Virtiofs TLS mounts (std-vm cloud-init): `/var/lib/secret/flightctl`, `/var/lib/secret/spire`
+(baked empty in the OS image). FlightCTL agent identity stays at `/var/lib/flightctl/certs`
+(writable). App `/run` dirs come from Quadlet `RuntimeDirectory=`.
 
 Owner OTel: `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`.
