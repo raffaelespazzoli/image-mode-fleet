@@ -72,14 +72,17 @@ spec:
                 PodmanArgs=--pid=host
                 User=10001:10001
                 Volume=/var/lib/secret/spire:/etc/spire/bootstrap:ro,z
-                Volume=/run/spire/sockets:/run/spire/sockets:z
+                # :U chowns the bind to the container UID so agent.sock can be created.
+                Volume=/run/spire/sockets:/run/spire/sockets:z,U
                 Volume=/etc/spire/agent.conf:/etc/spire/agent.conf:ro,z
-                Volume=/var/lib/spire/data:/opt/spire/data:z
+                Volume=/var/lib/spire/data:/opt/spire/data:z,U
                 Exec=-config /etc/spire/agent.conf
 
                 [Service]
                 RuntimeDirectory=spire/sockets
                 RuntimeDirectoryMode=0755
+                # Ensure dir exists and is writable before podman creates the bind mount.
+                ExecStartPre=+/usr/bin/mkdir -p /run/spire/sockets
                 ExecStartPre=+/usr/bin/chown -R 10001:10001 /run/spire
                 Restart=on-failure
                 RestartSec=10s
@@ -93,8 +96,10 @@ spec:
               content: |
                 [Unit]
                 Description=SPIFFE Helper (SVID and JWT extraction)
-                After=spire-agent.service
-                Requires=spire-agent.service
+                # FlightCTL hashes Quadlet unit names; do not Requires=spire-agent.service.
+                # Restart until the SPIRE UDS appears (ConditionPathExists would skip forever).
+                After=network-online.target
+                Wants=network-online.target
 
                 [Container]
                 Image=ghcr.io/spiffe/spiffe-helper:0.11.0
@@ -102,13 +107,14 @@ spec:
                 PodmanArgs=--pid=host
                 User=10002:10003
                 Volume=/run/spire/sockets:/run/spire/sockets:ro,z
-                Volume=/run/secrets/spiffe:/run/secrets/spiffe:z
+                Volume=/run/secrets/spiffe:/run/secrets/spiffe:z,U
                 Volume=/etc/spiffe-helper/helper.conf:/etc/spiffe-helper/helper.conf:ro,z
                 Exec=-config /etc/spiffe-helper/helper.conf
 
                 [Service]
                 RuntimeDirectory=secrets/spiffe
                 RuntimeDirectoryMode=0750
+                ExecStartPre=+/usr/bin/mkdir -p /run/secrets/spiffe
                 ExecStartPre=+/usr/bin/chown -R 10002:10003 /run/secrets/spiffe
                 Restart=on-failure
                 RestartSec=10s
@@ -122,8 +128,9 @@ spec:
               content: |
                 [Unit]
                 Description=Vault Agent (JWT auto-auth, token sink)
-                After=spiffe-helper.service
-                Requires=spiffe-helper.service
+                # FlightCTL hashes Quadlet unit names; restart until helper JWT appears.
+                After=network-online.target
+                Wants=network-online.target
 
                 [Container]
                 Image=docker.io/hashicorp/vault:1.20.4
@@ -132,15 +139,17 @@ spec:
                 User=10004
                 GroupAdd=10003
                 Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro,z
-                Volume=/run/vault:/run/vault:z
+                Volume=/run/vault:/run/vault:z,U
                 Volume=/etc/vault-agent/agent.hcl:/etc/vault-agent/agent.hcl:ro,z
                 Exec=vault agent -config=/etc/vault-agent/agent.hcl
 
                 [Service]
                 RuntimeDirectory=vault
                 RuntimeDirectoryMode=0750
+                ExecStartPre=+/usr/bin/mkdir -p /run/vault
                 ExecStartPre=+/usr/bin/chown -R 10004:10004 /run/vault
                 Restart=on-failure
+                RestartSec=10s
 
                 [Install]
                 WantedBy=multi-user.target default.target
@@ -182,7 +191,8 @@ spec:
                 ConditionPathExists=/etc/otelcol/config.d/50-owner.yaml
 
                 [Container]
-                Image=otel/opentelemetry-collector-contrib@sha256:85ac41c2db88d0df9bd6145e608a3cb023f5d8443868adbfbbf66efb51087917
+                # >=0.140 required for journald root_path / journalctl_path (host chroot).
+                Image=otel/opentelemetry-collector-contrib@sha256:5901567d6f684547bafee53f02403869b5655e13a4e0af65aa6ae9f6301075d9
                 ContainerName=otelcol
                 Network=host
                 Volume=/etc/otelcol:/etc/otelcol:ro
