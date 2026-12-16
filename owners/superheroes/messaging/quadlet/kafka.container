@@ -1,0 +1,18 @@
+[Unit]
+Description=Super Heroes Kafka (KRaft)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/apache/kafka-native:4.2.0
+ContainerName=kafka
+Network=app
+EnvironmentFile=kafka.env
+PublishPort=9092:9092
+Volume=/var/mnt/kafka:/var/lib/kafka/data:Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

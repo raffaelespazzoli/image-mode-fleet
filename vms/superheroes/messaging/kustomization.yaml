@@ -1,0 +1,40 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: messaging-01
+    namespace: superheroes
+    valuesInline:
+      name: messaging-01
+      fleet: fedora-bootc-fleet
+      owner: superheroes
+      app: messaging
+      vm:
+        cores: 2
+        memory: 6Gi
+      dataDisks:
+        - name: kafka
+          size: 50Gi
+          filesystem: xfs
+          mountPath: /var/mnt/kafka
+          label: IMF_KAFKA
+      service:
+        enabled: true
+        ports:
+          - name: kafka
+            port: 9092
+            targetPort: 9092
+          - name: apicurio
+            port: 8086
+            targetPort: 8086
+  - name: vault-jwt-role
+    releaseName: messaging-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: messaging-01
+      owner: superheroes
+      app: messaging

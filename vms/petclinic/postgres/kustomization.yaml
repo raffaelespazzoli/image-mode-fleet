@@ -1,0 +1,37 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: postgres-01
+    namespace: petclinic
+    valuesInline:
+      name: postgres-01
+      fleet: fedora-bootc-fleet
+      owner: petclinic
+      app: postgres
+      vm:
+        cores: 2
+        memory: 4Gi
+      dataDisks:
+        - name: pgdata
+          size: 50Gi
+          filesystem: xfs
+          mountPath: /var/mnt/pgdata
+          label: IMF_PGDATA
+      service:
+        enabled: true
+        ports:
+          - name: postgres
+            port: 5432
+            targetPort: 5432
+  - name: vault-jwt-role
+    releaseName: postgres-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: postgres-01
+      owner: petclinic
+      app: postgres

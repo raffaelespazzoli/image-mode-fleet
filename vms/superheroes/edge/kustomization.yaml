@@ -1,0 +1,43 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: edge-01
+    namespace: superheroes
+    valuesInline:
+      name: edge-01
+      fleet: fedora-bootc-fleet
+      owner: superheroes
+      app: edge
+      vm:
+        cores: 4
+        memory: 8Gi
+      dataDisks:
+        - name: mariadb
+          size: 20Gi
+          filesystem: xfs
+          mountPath: /var/mnt/mariadb
+          label: IMF_MARIADB
+      service:
+        enabled: true
+        ports:
+          - name: ui
+            port: 8080
+            targetPort: 8080
+          - name: narration
+            port: 8087
+            targetPort: 8087
+          - name: locations
+            port: 8089
+            targetPort: 8089
+  - name: vault-jwt-role
+    releaseName: edge-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: edge-01
+      owner: superheroes
+      app: edge

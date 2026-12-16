@@ -1,0 +1,16 @@
+[Unit]
+Description=Super Heroes narration REST
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/quarkus-super-heroes/rest-narration:java25-latest
+ContainerName=rest-narration
+Network=app
+PublishPort=8087:8087
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,40 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: battle-01
+    namespace: superheroes
+    valuesInline:
+      name: battle-01
+      fleet: fedora-bootc-fleet
+      owner: superheroes
+      app: battle
+      vm:
+        cores: 4
+        memory: 8Gi
+      dataDisks:
+        - name: mongo
+          size: 30Gi
+          filesystem: xfs
+          mountPath: /var/mnt/mongo
+          label: IMF_MONGO
+      service:
+        enabled: true
+        ports:
+          - name: fights
+            port: 8082
+            targetPort: 8082
+          - name: stats
+            port: 8085
+            targetPort: 8085
+  - name: vault-jwt-role
+    releaseName: battle-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: battle-01
+      owner: superheroes
+      app: battle

@@ -1,0 +1,17 @@
+[Unit]
+Description=Spring Petclinic Angular UI
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+# Build from github.com/spring-petclinic/spring-petclinic-angular Dockerfile and push.
+Image=quay.io/raffaelespazzoli/spring-petclinic-angular:latest
+ContainerName=petclinic-ui
+EnvironmentFile=petclinic-ui.env
+PublishPort=8080:8080
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

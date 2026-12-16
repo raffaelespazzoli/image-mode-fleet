@@ -1,0 +1,45 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmGlobals:
+  chartHome: ../../../.chart
+
+helmCharts:
+  - name: std-vm
+    releaseName: characters-01
+    namespace: superheroes
+    valuesInline:
+      name: characters-01
+      fleet: fedora-bootc-fleet
+      owner: superheroes
+      app: characters
+      vm:
+        cores: 4
+        memory: 8Gi
+      dataDisks:
+        - name: heroes-pg
+          size: 20Gi
+          filesystem: xfs
+          mountPath: /var/mnt/heroes-pg
+          label: IMF_HEROES
+        - name: villains-pg
+          size: 20Gi
+          filesystem: xfs
+          mountPath: /var/mnt/villains-pg
+          label: IMF_VILLNS
+      service:
+        enabled: true
+        ports:
+          - name: heroes
+            port: 8083
+            targetPort: 8083
+          - name: villains
+            port: 8084
+            targetPort: 8084
+  - name: vault-jwt-role
+    releaseName: characters-01-vault-jwt
+    namespace: vault-admin
+    valuesInline:
+      name: characters-01
+      owner: superheroes
+      app: characters

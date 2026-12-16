@@ -1,0 +1,17 @@
+[Unit]
+Description=Super Heroes REST (villains)
+After=network-online.target villains-db.service
+Wants=network-online.target
+
+[Container]
+Image=quay.io/quarkus-super-heroes/rest-villains:java25-latest
+ContainerName=rest-villains
+Network=app
+EnvironmentFile=rest-villains.env
+PublishPort=8084:8084
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

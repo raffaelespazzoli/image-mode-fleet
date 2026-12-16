@@ -1,0 +1,17 @@
+[Unit]
+Description=Apicurio Schema Registry
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/apicurio/apicurio-registry:3.1.7
+ContainerName=apicurio
+Network=app
+EnvironmentFile=apicurio.env
+PublishPort=8086:8086
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -22,6 +22,21 @@ spec:
           resources:
             requests:
               storage: {{ .Values.image.rootDiskSize }}
+    {{- range .Values.dataDisks }}
+    - metadata:
+        name: {{ include "std-vm.name" $ }}-{{ .name }}
+      spec:
+        source:
+          blank: {}
+        storage:
+          storageClassName: {{ .storageClassName | default $.Values.image.storageClassName }}
+          volumeMode: {{ .volumeMode | default $.Values.image.volumeMode }}
+          accessModes:
+            - {{ .accessMode | default $.Values.image.accessMode }}
+          resources:
+            requests:
+              storage: {{ required (printf "dataDisks[].size required for %s" .name) .size }}
+    {{- end }}
   template:
     metadata:
       labels:
@@ -40,6 +55,13 @@ spec:
             - name: cloudinitdisk
               disk:
                 bus: virtio
+            {{- range .Values.dataDisks }}
+            - name: {{ printf "data-%s" .name | trunc 63 }}
+              # serial → guest /dev/disk/by-id/virtio-<serial> (max 20 chars)
+              serial: {{ .name | trunc 20 | quote }}
+              disk:
+                bus: virtio
+            {{- end }}
           filesystems:
             {{- if .Values.flightctl.enabled }}
             - name: flightctl
@@ -49,9 +71,11 @@ spec:
             - name: spire
               virtiofs: {}
             {{- end }}
+          # Primary L2 UDN in the owner namespace (vms/<owner>/namespace).
           interfaces:
             - name: default
-              masquerade: {}
+              binding:
+                name: l2bridge
       networks:
         - name: default
           pod: {}
@@ -63,6 +87,11 @@ spec:
           cloudInitNoCloud:
             secretRef:
               name: {{ include "std-vm.name" . }}-cloudinit
+        {{- range .Values.dataDisks }}
+        - name: {{ printf "data-%s" .name | trunc 63 }}
+          dataVolume:
+            name: {{ include "std-vm.name" $ }}-{{ .name }}
+        {{- end }}
         {{- if .Values.flightctl.enabled }}
         - name: flightctl
           secret:

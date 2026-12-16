@@ -1,0 +1,19 @@
+[Unit]
+Description=Fights MongoDB
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/mongo:8
+ContainerName=fights-db
+Network=app
+EnvironmentFile=fights-db.env
+PublishPort=27017:27017
+Volume=/var/mnt/mongo:/data/db:Z
+Volume=init/fights-init.js:/docker-entrypoint-initdb.d/1-init-db.js:ro,Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

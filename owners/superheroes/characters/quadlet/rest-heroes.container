@@ -1,0 +1,17 @@
+[Unit]
+Description=Super Heroes REST (heroes)
+After=network-online.target heroes-db.service
+Wants=network-online.target
+
+[Container]
+Image=quay.io/quarkus-super-heroes/rest-heroes:java25-latest
+ContainerName=rest-heroes
+Network=app
+EnvironmentFile=rest-heroes.env
+PublishPort=8083:8083
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

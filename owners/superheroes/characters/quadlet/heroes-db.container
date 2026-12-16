@@ -1,0 +1,19 @@
+[Unit]
+Description=Heroes PostgreSQL
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/postgres:18
+ContainerName=heroes-db
+Network=app
+EnvironmentFile=heroes-db.env
+PublishPort=5432:5432
+Volume=/var/mnt/heroes-pg:/var/lib/postgresql/data:Z
+Volume=init/heroes-init.sql:/docker-entrypoint-initdb.d/1-init-tables.sql:ro,Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

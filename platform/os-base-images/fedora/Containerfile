@@ -19,13 +19,17 @@ RUN curl -fsSL -o /etc/yum.repos.d/flightctl.repo \
       qemu-guest-agent \
       openssh-server \
       cloud-init \
+      NetworkManager \
+      xfsprogs \
+      e2fsprogs \
       podman \
       audit \
       checkpolicy \
       policycoreutils && \
     dnf -y clean all && \
     ln -s ../cloud-init.target /usr/lib/systemd/system/default.target.wants && \
-    systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service auditd.service && \
+    systemctl enable flightctl-agent.service qemu-guest-agent.service sshd.service \
+      auditd.service NetworkManager.service && \
     mkdir -p /var/log/journal
 
 # Platform agent users (match Quadlet User= in fedora-bootc-fleet applications).

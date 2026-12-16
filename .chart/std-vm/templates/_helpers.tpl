@@ -46,3 +46,11 @@ app: {{ include "std-vm.app" . | quote }}
 {{- printf "%s-flightctl-enrollment" (include "std-vm.name" .) -}}
 {{- end -}}
 {{- end -}}
+
+{{- define "std-vm.serviceName" -}}
+{{- if .Values.service.name -}}
+{{- .Values.service.name -}}
+{{- else -}}
+{{- include "std-vm.app" . -}}
+{{- end -}}
+{{- end -}}

@@ -44,7 +44,7 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - `fleets/fedora-bootc-fleet.yaml`: Fleet (platform gitRefs + applications + FetchIt config).
 - `infra-config/<fleet>/etc/…`: platform config (guest paths; no mountPath) — not under `fleets/`.
 - `platform/os-base-images/fedora/`: Fedora **44** Containerfile, Shipwright, golden refresher;
-  bakes runtime-dir oneshot, virtiofs SELinux module, and auditd.
+  bakes runtime-dir oneshot, virtiofs SELinux module, NetworkManager (UDN DHCP), and auditd.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync, enrollment auto-approver.
 - `platform/spire-registration/`: registers each std-vm SPIRE bootstrap Secret
   (`spiffe://…/vms/<owner>/<app>/<name>`).
@@ -52,9 +52,22 @@ golden refresher CronJob keeps the CDI `DataSource` current.
   `vms/<owner>/<app>/kustomization.yaml` → namespace `vault-admin`).
 - Vault agent role name = device `alias` (Fleet inline `vault-agent-auth` → `conf.d/00-auth.hcl`).
 - Owner Vault templates: `owners/<owner>/<app>/vault-agent/` (see `infra-config/vault-agent.README.md`).
-- `owners/<owner>/<app>/quadlet/`: owner workload bundles (FetchIt).
+- `owners/<owner>/<app>/quadlet/`: owner workload bundles (FetchIt); may contain multiple containers.
 - `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`: optional collector additions (no exporters).
-- `.chart/std-vm/`, `vms/`, `ci/`: as before.
+- `vms/<owner>/namespace/`: labeled Namespace + primary L2 `UserDefinedNetwork` (OVN IPAM).
+- `vms/<owner>/<app>/`: std-vm + vault-jwt-role (optional `dataDisks`, `service.ports`).
+- `.chart/std-vm/`: root disk, optional data disks (`/var/mnt/…`), l2bridge NIC, ClusterIP Service.
+- `ci/`: layout checks.
+
+### Demo apps (off-the-shelf)
+
+| Owner | VMs | Architecture |
+|-------|-----|--------------|
+| `petclinic` | `postgres`, `app` (REST+UI) | Frontend + PostgreSQL |
+| `superheroes` | `messaging`, `characters`, `battle`, `edge` | Frontend + Kafka (full Quarkus Super Heroes, aggregated) |
+
+Cross-VM DNS on the owner UDN: `<app>.<owner>.svc.cluster.local`. Stateful paths
+under `/var/mnt/*` are infra-mounted data disks; owners only bind-mount them.
 
 ## Everyday changes
 
@@ -66,6 +79,10 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - Owner Vault secrets-on-disk: edit `owners/<owner>/<app>/vault-agent/…/50-owner.hcl`
   (see [`infra-config/vault-agent.README.md`](infra-config/vault-agent.README.md)).
 - New VM/app: copy `owners/…` and `vms/…`; set `name` / `fleet` / `owner` / `app`.
+- New owner namespace/UDN: add `vms/<owner>/namespace/` (Namespace label
+  `k8s.ovn.org/primary-user-defined-network` + Layer2 Primary UDN) **before** VMs.
+- Data disk: set `dataDisks` in the VM overlay; mount under `/var/mnt/<name>`;
+  bind-mount from owner Quadlets (do not format disks in Quadlets).
 
 ## Rollout (F44 + FetchIt)
 
@@ -80,6 +97,15 @@ golden refresher CronJob keeps the CDI `DataSource` current.
    - Optional: add a second `.container` under that VM's `quadlet/` and confirm it appears without Fleet edits.
    - Optional: edit owner `otel/.../50-owner.yaml` scrape; confirm otelcol starts.
 
+## Smoke checklist (UDN + data disks + demos)
+
+1. `vms/<owner>/namespace` synced: Namespace has UDN label; `UserDefinedNetwork/primary` Ready.
+2. Guest primary NIC gets DHCP from UDN (`ip a` / NetworkManager).
+3. `Service/<app>` exists; from another VM in the same namespace,
+   `getent hosts <app>.<owner>.svc.cluster.local` resolves.
+4. Data-disk VMs: `/var/mnt/<name>` mounted, owned by UID 1050; survives reboot.
+5. FetchIt applies multi-file `quadlet/` bundles (e.g. petclinic `app`, superheroes `battle`).
+
 ## Caveats
 
 - Argo CD kustomize needs
@@ -89,3 +115,9 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - Per-VM Vault JWT role (`boundSubject` =
   `spiffe://…/vms/<owner>/<app>/<name>`) from `vault-jwt-role` helmCharts in each
   `vms/…` overlay. Demo role `spire-vm-role` remains for spire-vault-demo only.
+- Primary UDN Service ClusterIPs are reachable from clients **on that UDN** (same
+  owner namespace), not from the default cluster network.
+- Switching existing VMs from masquerade → l2bridge is disruptive; ensure
+  `vms/<owner>/namespace` exists first.
+- Petclinic Angular image is not published upstream; build/push
+  `quay.io/raffaelespazzoli/spring-petclinic-angular:latest` from the official Dockerfile.

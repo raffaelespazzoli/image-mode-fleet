@@ -1,0 +1,16 @@
+[Unit]
+Description=Spring Petclinic REST API
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/springcommunity/spring-petclinic-rest:latest
+ContainerName=petclinic-rest
+EnvironmentFile=petclinic-rest.env
+PublishPort=9966:9966
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=Super Heroes REST (fights)
+After=network-online.target fights-db.service
+Wants=network-online.target
+
+[Container]
+Image=quay.io/quarkus-super-heroes/rest-fights:java25-latest
+ContainerName=rest-fights
+Network=app
+EnvironmentFile=rest-fights.env
+PublishPort=8082:8082
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

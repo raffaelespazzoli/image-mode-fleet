@@ -13,6 +13,12 @@ helmCharts:
       fleet: fedora-bootc-fleet
       owner: team-search
       app: search-indexer
+      service:
+        enabled: true
+        ports:
+          - name: http
+            port: 9091
+            targetPort: 9091
   - name: vault-jwt-role
     releaseName: search-indexer-01-vault-jwt
     namespace: vault-admin

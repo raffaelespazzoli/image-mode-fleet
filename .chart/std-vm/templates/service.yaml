@@ -1,0 +1,24 @@
+{{- if .Values.service.enabled }}
+{{- if .Values.service.ports }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "std-vm.serviceName" . }}
+  labels:
+    {{- include "std-vm.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: std-vm
+    app.kubernetes.io/instance: {{ include "std-vm.name" . | quote }}
+    owner: {{ include "std-vm.owner" . | quote }}
+    app: {{ include "std-vm.app" . | quote }}
+  ports:
+    {{- range .Values.service.ports }}
+    - name: {{ required "service.ports[].name is required" .name }}
+      port: {{ required "service.ports[].port is required" .port }}
+      targetPort: {{ .targetPort | default .port }}
+      protocol: {{ .protocol | default "TCP" }}
+    {{- end }}
+{{- end }}
+{{- end }}

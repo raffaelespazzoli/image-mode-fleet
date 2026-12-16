@@ -1,0 +1,17 @@
+[Unit]
+Description=Super Heroes gRPC locations
+After=network-online.target locations-db.service
+Wants=network-online.target
+
+[Container]
+Image=quay.io/quarkus-super-heroes/grpc-locations:java25-latest
+ContainerName=grpc-locations
+Network=app
+EnvironmentFile=grpc-locations.env
+PublishPort=8089:8089
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

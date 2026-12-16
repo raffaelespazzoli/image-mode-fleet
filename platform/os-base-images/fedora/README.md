@@ -1,6 +1,7 @@
 # Fedora OS base image
 
 Fedora **44** bootc with `flightctl-agent`, guest tools, Podman **5.8.x** (FetchIt Quadlet),
+NetworkManager (DHCP on primary L2 UDN), `xfsprogs`/`e2fsprogs` (data-disk format),
 and virtiofs-oriented FlightCTL config (`/var/lib/secret/flightctl/{tls.crt,tls.key,ca.crt}`).
 Enrollment certs are not baked in; agent identity uses `/var/lib/flightctl/certs`.
 

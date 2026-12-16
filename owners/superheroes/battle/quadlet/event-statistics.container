@@ -1,0 +1,17 @@
+[Unit]
+Description=Super Heroes event statistics (Kafka consumer)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/quarkus-super-heroes/event-statistics:java25-latest
+ContainerName=event-statistics
+Network=app
+EnvironmentFile=event-statistics.env
+PublishPort=8085:8085
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
