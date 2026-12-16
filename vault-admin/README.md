@@ -12,4 +12,5 @@ The `fleet-vms` ApplicationSet syncs those manifests; AppProject allows
 `team-*`.
 
 Vault login role name = VM `name` / device label `alias`. Fleet inline
-`vault-agent-hcl` sets `role = "{{ index .metadata.labels "alias" }}"`.
+`vault-agent-auth` writes `/etc/vault-agent/conf.d/00-auth.hcl` with that role.
+Owner secret templates live under `owners/<owner>/<app>/vault-agent/`.

@@ -3,7 +3,8 @@
 # fleet=fedora-bootc-fleet, owner=<team>, app=<app> (std-vm `fleet` value).
 #
 # Infra (this Fleet): OS, Spire/Vault, node-exporter, otelcol (nop sinks), FetchIt bootstrap.
-# Owners: rootless FetchIt → owners/<owner>/<app>/quadlet/; OTel fragments → …/otel/ (no exporters).
+# Owners: rootless FetchIt → owners/<owner>/<app>/quadlet/; OTel → …/otel/;
+#         Vault Agent templates → …/vault-agent/ (conf.d/50-owner.hcl).
 apiVersion: flightctl.io/v1beta1
 kind: Fleet
 metadata:
@@ -28,10 +29,10 @@ spec:
             repository: fleet-config
             targetRevision: main
             path: /infra-config/fedora-bootc-fleet
-        # Per-VM Vault JWT role name = device alias (matches JWTOIDCAuthEngineRole from vms/… helmCharts).
-        - name: vault-agent-hcl
+        # Infra auth only (role = device alias). Owner templates via owner-vault-agent gitRef.
+        - name: vault-agent-auth
           inline:
-            - path: /etc/vault-agent/agent.hcl
+            - path: /etc/vault-agent/conf.d/00-auth.hcl
               content: |
                 vault {
                   address = "https://vault.apps.etl7.ocp.rht-labs.com"
@@ -53,6 +54,11 @@ spec:
                     }
                   }
                 }
+        - name: owner-vault-agent
+          gitRef:
+            repository: fleet-config
+            targetRevision: main
+            path: /owners/{{ index .metadata.labels "owner" }}/{{ index .metadata.labels "app" }}/vault-agent
         - name: owner-otel
           gitRef:
             repository: fleet-config
@@ -152,10 +158,11 @@ spec:
             - path: vault-agent.container
               content: |
                 [Unit]
-                Description=Vault Agent (JWT auto-auth, token sink)
+                Description=Vault Agent (JWT auto-auth + owner templates)
                 # FlightCTL hashes Quadlet unit names; restart until helper JWT appears.
                 After=network-online.target
                 Wants=network-online.target
+                ConditionPathExists=/etc/vault-agent/conf.d/00-auth.hcl
 
                 [Container]
                 Image=docker.io/hashicorp/vault:1.20.4
@@ -165,14 +172,16 @@ spec:
                 GroupAdd=10003
                 Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro,z
                 Volume=/run/vault:/run/vault:z,U
+                Volume=/run/secrets/app:/run/secrets/app:z,U
                 Volume=/etc/vault-agent:/etc/vault-agent:ro,z
-                Exec=vault agent -config=/etc/vault-agent/agent.hcl
+                # Compose conf.d: 00-auth.hcl (infra) + 50-owner.hcl (owner templates).
+                Exec=vault agent -config=/etc/vault-agent/conf.d
 
                 [Service]
-                RuntimeDirectory=vault
+                RuntimeDirectory=vault secrets/app
                 RuntimeDirectoryMode=0750
-                ExecStartPre=+/usr/bin/mkdir -p /run/vault
-                ExecStartPre=+/usr/bin/chown -R 10004:10004 /run/vault
+                ExecStartPre=+/usr/bin/mkdir -p /run/vault /run/secrets/app
+                ExecStartPre=+/usr/bin/chown -R 10004:10004 /run/vault /run/secrets/app
                 Restart=on-failure
                 RestartSec=10s
 

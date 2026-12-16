@@ -1,0 +1,3 @@
+# Owner Vault Agent templates (search-indexer).
+# Add template { } stanzas here. Destinations: /run/secrets/app/...
+# Leave empty (comments only) when no secrets are needed yet.

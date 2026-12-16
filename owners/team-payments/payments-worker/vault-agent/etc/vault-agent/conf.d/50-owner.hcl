@@ -1,0 +1,3 @@
+# Owner Vault Agent templates (payments-worker).
+# Add template { } stanzas here. Destinations: /run/secrets/app/...
+# Leave empty (comments only) when no secrets are needed yet.

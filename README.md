@@ -24,6 +24,8 @@ VMs join Flight Control fleet `fedora-bootc-fleet` ([`fleets/fedora-bootc-fleet.
 - Workloads: `owners/<owner>/<app>/quadlet/` via FetchIt (rootless Podman, UID 1050).
 - Optional OTel: `owners/<owner>/<app>/otel/` via Fleet `gitRef` →
   `/etc/otelcol/config.d/50-owner.yaml` (receivers / processors / pipelines only; sinks locked via Git).
+- Optional Vault templates: `owners/<owner>/<app>/vault-agent/` via Fleet `gitRef` →
+  `/etc/vault-agent/conf.d/50-owner.hcl` (render into `/run/secrets/app/`).
 
 OS image: **Fedora 44** bootc (Podman 5.8.x — required by FetchIt Quadlet). Built via Shipwright;
 golden refresher CronJob keeps the CDI `DataSource` current.
@@ -48,7 +50,8 @@ golden refresher CronJob keeps the CDI `DataSource` current.
   (`spiffe://…/vms/<owner>/<app>/<name>`).
 - `.chart/vault-jwt-role/`: per-VM `JWTOIDCAuthEngineRole` (invoked from
   `vms/<owner>/<app>/kustomization.yaml` → namespace `vault-admin`).
-- Vault agent role name = device `alias` (Fleet inline `vault-agent-hcl`).
+- Vault agent role name = device `alias` (Fleet inline `vault-agent-auth` → `conf.d/00-auth.hcl`).
+- Owner Vault templates: `owners/<owner>/<app>/vault-agent/` (see `infra-config/vault-agent.README.md`).
 - `owners/<owner>/<app>/quadlet/`: owner workload bundles (FetchIt).
 - `owners/<owner>/<app>/otel/etc/otelcol/config.d/50-owner.yaml`: optional collector additions (no exporters).
 - `.chart/std-vm/`, `vms/`, `ci/`: as before.
@@ -60,6 +63,8 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - Owner apps: add/edit/remove files under `owners/<owner>/<app>/quadlet/`.
 - Owner scrapes/logs: add YAML under `owners/<owner>/<app>/otel/` (see
   [`infra-config/otelcol.README.md`](infra-config/otelcol.README.md)).
+- Owner Vault secrets-on-disk: edit `owners/<owner>/<app>/vault-agent/…/50-owner.hcl`
+  (see [`infra-config/vault-agent.README.md`](infra-config/vault-agent.README.md)).
 - New VM/app: copy `owners/…` and `vms/…`; set `name` / `fleet` / `owner` / `app`.
 
 ## Rollout (F44 + FetchIt)
