@@ -9,7 +9,8 @@ Vault Agent composes **all** files under `/etc/vault-agent/conf.d`
 | `infra-config/.../etc/vault-agent/ca.crt` | `/etc/vault-agent/ca.crt` | Infra |
 | Fleet gitRef `owner-vault-agent` | `/etc/vault-agent/conf.d/50-owner.hcl` (+ optional `.ctmpl`) | Owner |
 
-Owner tree in git:
+Owner tree in git (only under `etc/` — no README or other files at the
+`vault-agent/` root; FlightCTL would try to write them on guest `/`):
 
 ```text
 owners/<owner>/<app>/vault-agent/etc/vault-agent/conf.d/50-owner.hcl
