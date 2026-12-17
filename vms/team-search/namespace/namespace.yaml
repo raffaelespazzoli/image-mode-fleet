@@ -1,9 +1,0 @@
-# Label must exist at create time for primary UDN (OVN).
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: team-search
-  labels:
-    k8s.ovn.org/primary-user-defined-network: ""
-  annotations:
-    argocd.argoproj.io/sync-wave: "-2"
