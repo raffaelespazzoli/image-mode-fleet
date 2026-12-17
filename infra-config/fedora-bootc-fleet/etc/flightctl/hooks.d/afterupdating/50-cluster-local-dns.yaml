@@ -1,0 +1,6 @@
+# Ensure the NetworkManager dispatcher script is executable and apply ~cluster.local immediately.
+- if:
+    - path: /etc/NetworkManager/dispatcher.d/10-cluster-local-dns
+      op: [created, updated]
+  run: /bin/bash /etc/NetworkManager/dispatcher.d/10-cluster-local-dns --apply
+  timeout: 30s

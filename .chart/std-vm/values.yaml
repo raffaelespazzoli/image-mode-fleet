@@ -17,7 +17,9 @@ image:
   volumeMode: Block
   accessMode: ReadWriteMany
 
-# Optional secondary blank disks (infra formats/mounts via cloud-init).
+# Optional secondary blank disks (formatted/mounted by infra systemd/udev units
+# from infra-config: imf-data-disks.service + 90-imf-data-disks.rules; cloud-init
+# writes optional overrides to /etc/imf/data-disks.conf).
 # Owners bind-mount mountPath into Quadlets; they do not provision disks.
 # Requires NetworkManager DHCP on primary UDN (l2bridge) — see vms/<owner>/namespace/.
 dataDisks: []
@@ -28,7 +30,7 @@ dataDisks: []
 #   accessMode: ""               # default: image.accessMode
 #   filesystem: xfs              # mkfs type
 #   mountPath: /var/mnt/pgdata   # under /var (bootc-writable)
-#   label: IMF_PGDATA            # filesystem LABEL (stable fstab)
+#   label: IMF_PGDATA            # filesystem LABEL
 
 # ClusterIP Service for predictable DNS on the owner primary UDN.
 # Reachable from clients on the same UDN (same owner namespace).

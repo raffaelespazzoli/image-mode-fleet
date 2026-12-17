@@ -1,0 +1,7 @@
+# Trigger IMF data-disk mount/unmount on virtio-blk (initial VM disks with serial)
+# and virtio-scsi (KubeVirt live hot-plugged volumes).
+SUBSYSTEM=="block", KERNEL=="vd*", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="?*", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}+="imf-data-disks-add@%E{ID_SERIAL}.service"
+SUBSYSTEM=="block", KERNEL=="vd*", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="?*", ACTION=="remove", RUN+="/usr/bin/systemctl start --no-block imf-data-disks-remove@%E{ID_SERIAL}.service"
+
+SUBSYSTEM=="block", KERNEL=="sd*", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="0QEMU_QEMU_HARDDISK_*", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}+="imf-data-disks-add@%E{ID_SERIAL}.service"
+SUBSYSTEM=="block", KERNEL=="sd*", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="0QEMU_QEMU_HARDDISK_*", ACTION=="remove", RUN+="/usr/bin/systemctl start --no-block imf-data-disks-remove@%E{ID_SERIAL}.service"

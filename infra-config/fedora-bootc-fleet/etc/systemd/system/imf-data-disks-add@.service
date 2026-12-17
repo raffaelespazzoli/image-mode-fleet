@@ -1,0 +1,7 @@
+[Unit]
+Description=Format and mount hot-plugged IMF data disk (%i)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /etc/imf/data-disks.sh add %i

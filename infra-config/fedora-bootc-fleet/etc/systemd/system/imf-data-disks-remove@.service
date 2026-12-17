@@ -1,0 +1,6 @@
+[Unit]
+Description=Unmount removed IMF data disk (%i)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /etc/imf/data-disks.sh remove %i

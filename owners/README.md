@@ -21,7 +21,9 @@ Owners map 1:1 to OpenShift namespaces. Each app under an owner is one VM
 ## Data disks (infra vs owner)
 
 Secondary disks are provisioned by **infra** via `std-vm` `dataDisks` (blank
-DataVolume + cloud-init format/mount under `/var/mnt/<name>`, owned by UID 1050).
+DataVolume with virtio `serial`; infra systemd unit `imf-data-disks.service` and
+udev rule `90-imf-data-disks.rules` format and mount them under `/var/mnt/<name>`
+at boot and on hot-plug/unplug, owned by UID 1050).
 
 Owners only bind-mount that path into containers, e.g.:
 

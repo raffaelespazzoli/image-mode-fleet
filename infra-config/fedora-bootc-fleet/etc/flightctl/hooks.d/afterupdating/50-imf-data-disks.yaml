@@ -1,0 +1,26 @@
+# Reload systemd/udev and reconcile secondary data disks when FlightCTL delivers or updates any unit/script/rule.
+- if:
+    - path: /etc/imf/data-disks.sh
+      op: [created, updated]
+  run: /bin/bash /etc/imf/data-disks.sh hook
+  timeout: 120s
+- if:
+    - path: /etc/systemd/system/imf-data-disks.service
+      op: [created, updated]
+  run: /bin/bash /etc/imf/data-disks.sh hook
+  timeout: 120s
+- if:
+    - path: /etc/systemd/system/imf-data-disks-add@.service
+      op: [created, updated]
+  run: /bin/bash /etc/imf/data-disks.sh hook
+  timeout: 120s
+- if:
+    - path: /etc/systemd/system/imf-data-disks-remove@.service
+      op: [created, updated]
+  run: /bin/bash /etc/imf/data-disks.sh hook
+  timeout: 120s
+- if:
+    - path: /etc/udev/rules.d/90-imf-data-disks.rules
+      op: [created, updated, removed]
+  run: /bin/bash /etc/imf/data-disks.sh hook
+  timeout: 120s
