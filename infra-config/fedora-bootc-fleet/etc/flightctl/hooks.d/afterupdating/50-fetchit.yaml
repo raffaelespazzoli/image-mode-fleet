@@ -1,0 +1,6 @@
+# Restart FetchIt when FlightCTL updates its config.yaml (ConfigReload is intentionally disabled).
+- if:
+    - path: /home/owner/.fetchit/config.yaml
+      op: [created, updated]
+  run: /bin/bash -c 'unit=$(systemctl list-units --all --no-legend --plain "fetchit-*-fetchit.service" | cut -d" " -f1 | head -n1); [ -n "$unit" ] && systemctl restart "$unit" || true'
+  timeout: 60s
