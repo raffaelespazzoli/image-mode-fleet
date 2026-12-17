@@ -7,6 +7,8 @@ Wants=network-online.target
 # Build from github.com/spring-petclinic/spring-petclinic-angular Dockerfile and push.
 Image=quay.io/raffaelespazzoli/spring-petclinic-angular:latest
 ContainerName=petclinic-ui
+# Container-root inside rootless Podman (host UID 1050) so nginx can write /var/run/nginx.pid and bind :80/:8080.
+User=0
 EnvironmentFile=petclinic-ui.env
 PublishPort=8080:8080
 

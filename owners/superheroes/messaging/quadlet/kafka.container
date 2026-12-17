@@ -6,6 +6,8 @@ Wants=network-online.target
 [Container]
 Image=docker.io/apache/kafka-native:4.2.0
 ContainerName=kafka
+# Map host owner (UID 1050) to container appuser (UID 1000) so /var/mnt/kafka is writable without recursive chown.
+UserNS=keep-id:uid=1000,gid=1000
 Network=app.network
 EnvironmentFile=kafka.env
 PublishPort=9092:9092

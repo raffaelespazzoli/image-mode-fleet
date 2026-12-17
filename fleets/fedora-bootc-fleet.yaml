@@ -79,8 +79,11 @@ spec:
                         schedule: "*/1 * * * *"
                         targetPath: owners/{{ index .metadata.labels "owner" }}/{{ index .metadata.labels "app" }}/quadlet
                         root: false
-                        hostHome: /home/owner
-                        hostConfigHome: /home/owner/.config
+                        # Canonical /var/home paths are required on bootc (/home -> /var/home symlink):
+                        # systemd reports SourcePath=/var/home/... and FetchIt's quadlet-host.sh
+                        # compares SourcePath literally against hostConfigHome.
+                        hostHome: /var/home/owner
+                        hostConfigHome: /var/home/owner/.config
                         hostRuntimeDir: /run/user/1050
                         helperImage: quay.io/fetchit/fetchit@sha256:e7d54427c96cdf4b5ede8205a9a0d80d1b5da00d7d9f5ac2bc9a70568372f133
                         start: true
