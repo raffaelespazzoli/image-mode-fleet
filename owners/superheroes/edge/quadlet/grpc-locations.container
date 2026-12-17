@@ -6,7 +6,7 @@ Wants=network-online.target
 [Container]
 Image=quay.io/quarkus-super-heroes/grpc-locations:java25-latest
 ContainerName=grpc-locations
-Network=app
+Network=app.network
 EnvironmentFile=grpc-locations.env
 PublishPort=8089:8089
 

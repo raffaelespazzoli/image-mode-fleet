@@ -6,7 +6,7 @@ Wants=network-online.target
 [Container]
 Image=quay.io/quarkus-super-heroes/event-statistics:java25-latest
 ContainerName=event-statistics
-Network=app
+Network=app.network
 EnvironmentFile=event-statistics.env
 PublishPort=8085:8085
 

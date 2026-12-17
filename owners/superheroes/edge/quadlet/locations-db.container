@@ -6,11 +6,11 @@ Wants=network-online.target
 [Container]
 Image=docker.io/library/mariadb:11.5
 ContainerName=locations-db
-Network=app
+Network=app.network
 EnvironmentFile=locations-db.env
 PublishPort=3306:3306
 Volume=/var/mnt/mariadb:/var/lib/mysql:Z
-Volume=init/locations-init.sql:/docker-entrypoint-initdb.d/1-init-tables.sql:ro,Z
+Volume=./init/locations-init.sql:/docker-entrypoint-initdb.d/1-init-tables.sql:ro,Z
 
 [Service]
 Restart=always

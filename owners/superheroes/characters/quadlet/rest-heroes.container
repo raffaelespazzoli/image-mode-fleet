@@ -6,7 +6,7 @@ Wants=network-online.target
 [Container]
 Image=quay.io/quarkus-super-heroes/rest-heroes:java25-latest
 ContainerName=rest-heroes
-Network=app
+Network=app.network
 EnvironmentFile=rest-heroes.env
 PublishPort=8083:8083
 

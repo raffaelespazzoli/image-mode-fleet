@@ -6,7 +6,7 @@ Wants=network-online.target
 [Container]
 Image=docker.io/apache/kafka-native:4.2.0
 ContainerName=kafka
-Network=app
+Network=app.network
 EnvironmentFile=kafka.env
 PublishPort=9092:9092
 Volume=/var/mnt/kafka:/var/lib/kafka/data:Z
