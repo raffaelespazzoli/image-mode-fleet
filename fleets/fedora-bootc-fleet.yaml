@@ -22,7 +22,7 @@ spec:
       os:
         # Pinned to the same @sha256 digest as the golden DataSource (image-mode-fleet-fedora)
         # so newly cloned VMs match current.os.image and skip an unnecessary first-boot OS switch/reboot.
-        image: quay.io/raffaelespazzoli/image-mode-fleet@sha256:803d7b3a17175aa55dd955063c7f8d007596406dcaece7af1d21f02aa97bbbbb
+        image: quay.io/raffaelespazzoli/image-mode-fleet@sha256:e36f78ad5154a8657ae065fd13efcb6059a066860cfbd713809f6a19fa6f53e4
       config:
         # Tree is already guest-absolute under etc/… (no mountPath: Fleet→Device drops it
         # in this RHEM version, which would otherwise write to RO / on bootc).
