@@ -23,6 +23,14 @@ acquire_lock() {
   flock 9
 }
 
+ensure_owner_group() {
+  if ! id -nG owner 2>/dev/null | grep -qw spiffe-consumers; then
+    usermod -aG spiffe-consumers owner
+    # Rootless systemd --user caches supplementary groups at start; restart so GroupAdd=keep-groups sees GID 10003.
+    systemctl restart "user@${OWNER_UID}.service" 2>/dev/null || true
+  fi
+}
+
 cert_matches_key() {
   local cert="$1" key="$2"
   local cpub kpub
@@ -74,6 +82,8 @@ reload_workloads() {
 }
 
 cmd_sync() {
+  ensure_owner_group
+
   local cert="${SPIFFE_DIR}/svid.crt.pem"
   local key="${SPIFFE_DIR}/svid.key.pem"
   local bundle="${SPIFFE_DIR}/bundle.crt.pem"
@@ -154,6 +164,7 @@ cmd_sync() {
 
 cmd_hook() {
   chmod 0755 "$0"
+  ensure_owner_group
   restorecon "$0" \
     /etc/systemd/system/imf-spiffe-derived.service \
     /etc/systemd/system/imf-spiffe-derived.path 2>/dev/null || true

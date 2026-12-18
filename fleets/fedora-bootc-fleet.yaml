@@ -148,8 +148,6 @@ spec:
                 Exec=-config /etc/spiffe-helper/helper.conf
 
                 [Service]
-                RuntimeDirectory=secrets/spiffe
-                RuntimeDirectoryMode=0750
                 ExecStartPre=+/usr/bin/mkdir -p /run/secrets/spiffe
                 ExecStartPre=+/usr/bin/chown 10002:10003 /run/secrets/spiffe
                 ExecStartPre=+/usr/bin/chmod 0750 /run/secrets/spiffe
