@@ -9,7 +9,10 @@ receivers:
     databases: [petclinic]
     collection_interval: 30s
     tls:
-      insecure: true
+      insecure: false
+      ca_file: /run/secrets/spiffe/bundle.crt.pem
+      server_name_override: postgres.petclinic.svc.cluster.local
+      reload_interval: 5m
 
 service:
   pipelines:

@@ -19,6 +19,8 @@ Volume=./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro,z
 Exec=postgres -c ssl=on -c ssl_cert_file=/run/secrets/spiffe/svid.crt.pem -c ssl_key_file=/run/secrets/spiffe/svid-1050.key.pem -c ssl_ca_file=/run/secrets/spiffe/bundle.crt.pem -c hba_file=/etc/postgresql/pg_hba.conf
 
 [Service]
+# Wait for SPIRE SVID + UID-1050 key before running postgres/initdb so first-boot DB creation never aborts mid-way.
+ExecStartPre=/bin/bash -c 'test -s /run/secrets/spiffe/svid.crt.pem && test -s /run/secrets/spiffe/svid-1050.key.pem && test -s /run/secrets/spiffe/bundle.crt.pem'
 Restart=always
 RestartSec=5s
 
