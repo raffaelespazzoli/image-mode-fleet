@@ -2,7 +2,7 @@
 # Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
 receivers:
   postgresql:
-    endpoint: 127.0.0.1:5432
+    endpoint: postgres.petclinic.svc.cluster.local:5432
     transport: tcp
     username: petclinic
     password: petclinic
@@ -11,8 +11,6 @@ receivers:
     tls:
       insecure: false
       ca_file: /run/secrets/spiffe/bundle.crt.pem
-      server_name_override: postgres.petclinic.svc.cluster.local
-      reload_interval: 5m
 
 service:
   pipelines:
