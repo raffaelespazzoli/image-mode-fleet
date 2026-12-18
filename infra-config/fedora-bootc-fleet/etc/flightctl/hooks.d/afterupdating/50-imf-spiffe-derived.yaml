@@ -1,0 +1,16 @@
+# Reload systemd and start SPIRE derived-artifact watcher when FlightCTL delivers or updates the script or units.
+- if:
+    - path: /etc/imf/spiffe-derived.sh
+      op: [created, updated]
+  run: /bin/bash /etc/imf/spiffe-derived.sh hook
+  timeout: 60s
+- if:
+    - path: /etc/systemd/system/imf-spiffe-derived.service
+      op: [created, updated]
+  run: /bin/bash /etc/imf/spiffe-derived.sh hook
+  timeout: 60s
+- if:
+    - path: /etc/systemd/system/imf-spiffe-derived.path
+      op: [created, updated]
+  run: /bin/bash /etc/imf/spiffe-derived.sh hook
+  timeout: 60s

@@ -60,6 +60,7 @@ RUN groupadd -g 10001 spire && \
 # Rootless owner user for FetchIt-managed Quadlets (disjoint from rootful Spire/Vault).
 RUN groupadd -g ${OWNER_GID} owner && \
     useradd -u ${OWNER_UID} -g ${OWNER_GID} -m -d /home/owner -s /sbin/nologin owner && \
+    usermod -aG spiffe-consumers owner && \
     mkdir -p /home/owner/.fetchit \
              /home/owner/.config/containers/systemd \
              /home/owner/.config/systemd/user/sockets.target.wants \

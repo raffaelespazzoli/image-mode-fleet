@@ -6,12 +6,15 @@ Wants=network-online.target
 [Container]
 Image=quay.io/quarkus-super-heroes/event-statistics:java25-latest
 ContainerName=event-statistics
+GroupAdd=keep-groups
 Network=app.network
 EnvironmentFile=event-statistics.env
 PublishPort=8085:8085
+Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

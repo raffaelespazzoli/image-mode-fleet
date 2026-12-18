@@ -1,23 +1,29 @@
 # Owner OTel additions (receivers / processors / pipelines only).
 # Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
 receivers:
-  prometheus/apicurio:
-    config:
-      scrape_configs:
-        - job_name: apicurio
-          scrape_interval: 30s
-          metrics_path: /metrics
-          static_configs:
-            - targets: ["127.0.0.1:8086"]
-
   kafkametrics:
     brokers: [127.0.0.1:9092]
     protocol_version: 3.7.0
     scrapers: [brokers, topics, consumers]
     collection_interval: 30s
+    tls:
+      ca_file: /run/secrets/spiffe/bundle.crt.pem
+      server_name_override: messaging.superheroes.svc.cluster.local
+      reload_interval: 5m
+
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
 
 service:
   pipelines:
     metrics/owner:
-      receivers: [prometheus/apicurio, kafkametrics]
+      receivers: [kafkametrics, otlp]
       exporters: [nop/metrics]
+    traces/owner:
+      receivers: [otlp]
+      exporters: [nop/traces]
+    logs/owner:
+      receivers: [otlp]
+      exporters: [nop/logs]

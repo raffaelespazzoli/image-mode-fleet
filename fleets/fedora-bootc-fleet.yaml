@@ -143,7 +143,7 @@ spec:
                 PodmanArgs=--pid=host
                 User=10002:10003
                 Volume=/run/spire/sockets:/run/spire/sockets:ro,z
-                Volume=/run/secrets/spiffe:/run/secrets/spiffe:z,U
+                Volume=/run/secrets/spiffe:/run/secrets/spiffe:z
                 Volume=/etc/spiffe-helper/helper.conf:/etc/spiffe-helper/helper.conf:ro,z
                 Exec=-config /etc/spiffe-helper/helper.conf
 
@@ -151,7 +151,8 @@ spec:
                 RuntimeDirectory=secrets/spiffe
                 RuntimeDirectoryMode=0750
                 ExecStartPre=+/usr/bin/mkdir -p /run/secrets/spiffe
-                ExecStartPre=+/usr/bin/chown -R 10002:10003 /run/secrets/spiffe
+                ExecStartPre=+/usr/bin/chown 10002:10003 /run/secrets/spiffe
+                ExecStartPre=+/usr/bin/chmod 0750 /run/secrets/spiffe
                 Restart=on-failure
                 RestartSec=10s
 
@@ -241,6 +242,7 @@ spec:
                 AddCapability=DAC_READ_SEARCH
                 SecurityLabelDisable=true
                 Volume=/etc/otelcol:/etc/otelcol:ro
+                Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
                 Volume=/var/log/audit:/var/log/audit:ro
                 Volume=/var/log/journal:/var/log/journal:ro
                 Volume=/run/log/journal:/run/log/journal:ro

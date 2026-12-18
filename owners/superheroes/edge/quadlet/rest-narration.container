@@ -6,12 +6,15 @@ Wants=network-online.target
 [Container]
 Image=quay.io/quarkus-super-heroes/rest-narration:java25-latest
 ContainerName=rest-narration
+GroupAdd=keep-groups
 Network=app.network
 EnvironmentFile=rest-narration.env
 PublishPort=8087:8087
+Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

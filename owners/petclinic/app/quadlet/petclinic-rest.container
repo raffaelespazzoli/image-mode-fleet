@@ -7,10 +7,13 @@ Wants=network-online.target
 Image=docker.io/springcommunity/spring-petclinic-rest:latest
 ContainerName=petclinic-rest
 EnvironmentFile=petclinic-rest.env
+GroupAdd=keep-groups
 PublishPort=9966:9966
+Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

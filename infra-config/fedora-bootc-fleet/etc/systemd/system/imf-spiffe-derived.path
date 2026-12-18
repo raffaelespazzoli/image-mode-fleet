@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch /run/secrets/spiffe SVID and CA bundle for derived TLS artifacts and reloads
+After=local-fs.target
+
+[Path]
+PathChanged=/run/secrets/spiffe/svid.crt.pem
+PathChanged=/run/secrets/spiffe/svid.key.pem
+PathChanged=/run/secrets/spiffe/bundle.crt.pem
+Unit=imf-spiffe-derived.service
+
+[Install]
+WantedBy=multi-user.target

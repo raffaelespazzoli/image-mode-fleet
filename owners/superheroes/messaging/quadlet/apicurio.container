@@ -6,12 +6,15 @@ Wants=network-online.target
 [Container]
 Image=quay.io/apicurio/apicurio-registry:3.1.7
 ContainerName=apicurio
+GroupAdd=keep-groups
 Network=app.network
 EnvironmentFile=apicurio.env
 PublishPort=8086:8086
+Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

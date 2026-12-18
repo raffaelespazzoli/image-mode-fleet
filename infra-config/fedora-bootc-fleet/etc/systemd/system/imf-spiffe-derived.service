@@ -1,0 +1,10 @@
+[Unit]
+Description=Build derived SPIRE TLS artifacts in /run/secrets/spiffe
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /etc/imf/spiffe-derived.sh sync
+
+[Install]
+WantedBy=multi-user.target

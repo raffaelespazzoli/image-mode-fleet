@@ -6,6 +6,7 @@ receivers:
       - endpoint: 127.0.0.1:27017
     username: super
     password: super
+    direct_connection: true
     collection_interval: 30s
     tls:
       insecure: true

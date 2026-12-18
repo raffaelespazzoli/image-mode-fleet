@@ -15,8 +15,9 @@ when the Fleet template is rendered onto Devices, so files would land on read-on
 | `owners/…/vault-agent/etc/…` | `/etc/vault-agent/conf.d/50-owner.hcl` (see [vault-agent.README.md](vault-agent.README.md)) |
 | `etc/otelcol/config.d/00-infra.yaml` | `/etc/otelcol/config.d/00-infra.yaml` |
 | `etc/imf/data-disks.sh`, `etc/systemd/system/imf-data-disks*.service`, `etc/udev/rules.d/90-imf-data-disks.rules` | Infra secondary data-disk formatting, mounting, and hot-plug/unplug handling (boot + udev) |
+| `etc/imf/spiffe-derived.sh`, `etc/systemd/system/imf-spiffe-derived.{service,path}` | Builds derived TLS artifacts (`svid-bundle.p12`, `svid-1050.key.pem`) in place inside `/run/secrets/spiffe` and signals `SIGHUP` to Postgres on SVID rotation |
 | `etc/NetworkManager/dispatcher.d/10-cluster-local-dns` | Routes `*.cluster.local` DNS queries to the DHCP-provided cluster DNS via `resolvectl` |
-| `etc/flightctl/hooks.d/afterupdating/` | Post-update hooks (`tmpfiles`, `imf-data-disks`, `cluster-local-dns`) |
+| `etc/flightctl/hooks.d/afterupdating/` | Post-update hooks (`tmpfiles`, `imf-data-disks`, `imf-spiffe-derived`, `cluster-local-dns`) |
 
 Virtiofs TLS mounts (std-vm cloud-init): `/var/lib/secret/flightctl`, `/var/lib/secret/spire`
 (baked empty in the OS image). FlightCTL agent identity stays at `/var/lib/flightctl/certs`

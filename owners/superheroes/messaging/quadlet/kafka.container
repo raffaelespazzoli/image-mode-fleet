@@ -1,20 +1,24 @@
 [Unit]
-Description=Super Heroes Kafka (KRaft)
+Description=Super Heroes Kafka-compatible broker (Redpanda)
 After=network-online.target
 Wants=network-online.target
 
 [Container]
-Image=docker.io/apache/kafka-native:4.2.0
+Image=docker.redpanda.com/redpandadata/redpanda:v25.3.18
 ContainerName=kafka
-# Map host owner (UID 1050) to container appuser (UID 1000) so /var/mnt/kafka is writable without recursive chown.
-UserNS=keep-id:uid=1000,gid=1000
+# Map host owner (UID 1050) to container redpanda (UID 101) so /var/mnt/kafka is writable without recursive chown.
+UserNS=keep-id:uid=101,gid=101
+GroupAdd=keep-groups
 Network=app.network
-EnvironmentFile=kafka.env
 PublishPort=9092:9092
-Volume=/var/mnt/kafka:/var/lib/kafka/data:Z
+Volume=/var/mnt/kafka:/var/lib/redpanda/data:Z
+Volume=./redpanda.yaml:/etc/redpanda/redpanda.yaml:ro,z
+Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
+Exec=redpanda start --redpanda-cfg /etc/redpanda/redpanda.yaml --overprovisioned --smp 1 --memory 1G --reserve-memory 0M --check=false
 
 [Service]
 Restart=always
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

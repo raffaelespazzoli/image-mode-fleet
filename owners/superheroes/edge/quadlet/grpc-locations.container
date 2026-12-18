@@ -6,12 +6,15 @@ Wants=network-online.target
 [Container]
 Image=quay.io/quarkus-super-heroes/grpc-locations:java25-latest
 ContainerName=grpc-locations
+GroupAdd=keep-groups
 Network=app.network
 EnvironmentFile=grpc-locations.env
 PublishPort=8089:8089
+Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

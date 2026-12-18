@@ -1,7 +1,8 @@
 #!/bin/bash
-# Idempotently create SPIRE workload entries for every std-vm bootstrap Secret.
+# Idempotently create or update SPIRE workload entries for every std-vm bootstrap Secret.
 # parentID is derived from the leaf cert SHA1 fingerprint (x509pop).
 # spiffeID is derived from Secret labels: spiffe://<td>/vms/<owner>/<app>/<name>
+# DNS SAN is derived from Secret labels: <app>.<owner>.svc.cluster.local
 set -euo pipefail
 
 ZTWIM_NS="${ZTWIM_NS:?}"
@@ -76,15 +77,48 @@ for ref in "${SECRETS[@]}"; do
     failed=1
     continue
   fi
+  OWNER_LABEL=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.owner}')
+  APP_LABEL=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app}')
+  DNS_NAME=""
+  DNS_ARGS=()
+  if [[ -n "${OWNER_LABEL}" && -n "${APP_LABEL}" ]]; then
+    DNS_NAME="${APP_LABEL}.${OWNER_LABEL}.svc.cluster.local"
+    DNS_ARGS=(-dns "${DNS_NAME}")
+  fi
   echo "parentID=${PARENT_ID}"
   echo "spiffeID=${SPIFFE_ID}"
+  if [[ -n "${DNS_NAME}" ]]; then
+    echo "dns=${DNS_NAME}"
+  fi
 
   EXISTING=$(oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
     "${SPIRE_BIN}" entry show \
     -parentID "${PARENT_ID}" \
     -spiffeID "${SPIFFE_ID}" 2>&1 || true)
   if echo "${EXISTING}" | grep -q "Found [1-9]"; then
-    echo "entry exists — skip"
+    if [[ -n "${DNS_NAME}" ]] && ! echo "${EXISTING}" | grep -Fq "DNS name         : ${DNS_NAME}" && ! echo "${EXISTING}" | grep -Eq "DNS name[[:space:]]*:[[:space:]]*${DNS_NAME}$"; then
+      ENTRY_ID=$(echo "${EXISTING}" | awk '/^Entry ID/{print $NF; exit}')
+      if [[ -z "${ENTRY_ID}" ]]; then
+        echo "ERROR: could not parse Entry ID for ${SPIFFE_ID}" >&2
+        failed=1
+        continue
+      fi
+      if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+        "${SPIRE_BIN}" entry update \
+        -entryID "${ENTRY_ID}" \
+        -parentID "${PARENT_ID}" \
+        -spiffeID "${SPIFFE_ID}" \
+        -selector "unix:uid:${SPIFFE_HELPER_UID}" \
+        -jwtSVIDTTL "${JWT_SVID_TTL}" \
+        "${DNS_ARGS[@]}"; then
+        echo "updated (added dns=${DNS_NAME})"
+      else
+        echo "ERROR: entry update failed" >&2
+        failed=1
+      fi
+    else
+      echo "entry exists — skip"
+    fi
     continue
   fi
   if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
@@ -92,7 +126,8 @@ for ref in "${SECRETS[@]}"; do
     -parentID "${PARENT_ID}" \
     -spiffeID "${SPIFFE_ID}" \
     -selector "unix:uid:${SPIFFE_HELPER_UID}" \
-    -jwtSVIDTTL "${JWT_SVID_TTL}"; then
+    -jwtSVIDTTL "${JWT_SVID_TTL}" \
+    "${DNS_ARGS[@]}"; then
     echo "created"
   else
     echo "ERROR: entry create failed" >&2
