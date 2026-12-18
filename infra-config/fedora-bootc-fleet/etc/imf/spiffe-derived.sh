@@ -28,6 +28,12 @@ ensure_owner_group() {
     usermod -aG spiffe-consumers owner
     # Rootless systemd --user caches supplementary groups at start; restart so GroupAdd=keep-groups sees GID 10003.
     systemctl restart "user@${OWNER_UID}.service" 2>/dev/null || true
+    # FetchIt bind-mounts /run/user/1050/podman/podman.sock as a single file; restart it to rebind the new socket inode.
+    local fetchit_unit
+    fetchit_unit=$(systemctl list-units "fetchit-*-fetchit.service" --no-legend --plain 2>/dev/null | awk '{print $1}' | head -n 1 || true)
+    if [ -n "$fetchit_unit" ]; then
+      systemctl restart "$fetchit_unit" 2>/dev/null || true
+    fi
   fi
 }
 

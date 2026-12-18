@@ -16,7 +16,7 @@ Volume=./redpanda.yaml:/etc/redpanda/redpanda.yaml.tpl:ro,z
 Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
 # rpk atomically rewrites redpanda.yaml via rename(), which fails with EBUSY on a bind-mounted file.
 Entrypoint=/bin/sh
-Exec=-c "cp /etc/redpanda/redpanda.yaml.tpl /etc/redpanda/redpanda.yaml && exec /usr/bin/rpk redpanda start --redpanda-cfg /etc/redpanda/redpanda.yaml --overprovisioned --smp 1 --memory 1G --reserve-memory 0M --check=false"
+Exec=-c "cp /etc/redpanda/redpanda.yaml.tpl /etc/redpanda/redpanda.yaml && exec /usr/bin/rpk redpanda start --overprovisioned --smp 1 --memory 1G --reserve-memory 0M --check=false"
 
 [Service]
 ExecStartPre=/bin/bash -c 'test -s /run/secrets/spiffe/svid.crt.pem && test -s /run/secrets/spiffe/svid.key.pem && test -s /run/secrets/spiffe/bundle.crt.pem'
