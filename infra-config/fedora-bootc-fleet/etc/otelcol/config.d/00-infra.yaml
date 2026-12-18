@@ -4,6 +4,7 @@
 exporters:
   nop/metrics:
   nop/logs:
+  nop/traces:
 
 receivers:
   prometheus/node:

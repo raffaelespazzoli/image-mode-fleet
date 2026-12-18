@@ -1,3 +1,18 @@
 # Owner OTel additions (receivers / processors / pipelines only).
-# Use exporters nop/metrics or nop/logs defined by infra 00-infra.yaml.
-receivers: {}
+# Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
+receivers:
+  httpcheck/petclinic-rest:
+    targets:
+      - endpoint: http://127.0.0.1:9966/petclinic/actuator/health
+        method: GET
+    collection_interval: 30s
+
+  nginx/petclinic-ui:
+    endpoint: http://127.0.0.1:8081/stub_status
+    collection_interval: 30s
+
+service:
+  pipelines:
+    metrics/owner:
+      receivers: [httpcheck/petclinic-rest, nginx/petclinic-ui]
+      exporters: [nop/metrics]

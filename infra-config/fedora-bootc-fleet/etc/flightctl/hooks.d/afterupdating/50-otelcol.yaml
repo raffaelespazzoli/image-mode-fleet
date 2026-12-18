@@ -1,0 +1,11 @@
+# Restart otelcol when FlightCTL delivers or updates platform or owner collector configs.
+- if:
+    - path: /etc/otelcol/config.d/00-infra.yaml
+      op: [created, updated]
+  run: /bin/bash -c 'unit=$(systemctl list-units --all --no-legend --plain "otelcol-*-otelcol.service" | cut -d" " -f1 | head -n1); [ -n "$unit" ] && systemctl restart "$unit" || true'
+  timeout: 60s
+- if:
+    - path: /etc/otelcol/config.d/50-owner.yaml
+      op: [created, updated]
+  run: /bin/bash -c 'unit=$(systemctl list-units --all --no-legend --plain "otelcol-*-otelcol.service" | cut -d" " -f1 | head -n1); [ -n "$unit" ] && systemctl restart "$unit" || true'
+  timeout: 60s

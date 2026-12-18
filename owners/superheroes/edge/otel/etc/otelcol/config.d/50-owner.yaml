@@ -1,1 +1,25 @@
-receivers: {}
+# Owner OTel additions (receivers / processors / pipelines only).
+# Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
+receivers:
+  mysql:
+    endpoint: 127.0.0.1:3306
+    username: root
+    password: locations
+    collection_interval: 30s
+
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+service:
+  pipelines:
+    metrics/owner:
+      receivers: [mysql, otlp]
+      exporters: [nop/metrics]
+    traces/owner:
+      receivers: [otlp]
+      exporters: [nop/traces]
+    logs/owner:
+      receivers: [otlp]
+      exporters: [nop/logs]

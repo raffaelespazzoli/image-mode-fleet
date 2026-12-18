@@ -1,1 +1,39 @@
-receivers: {}
+# Owner OTel additions (receivers / processors / pipelines only).
+# Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
+receivers:
+  postgresql/heroes:
+    endpoint: 127.0.0.1:5432
+    transport: tcp
+    username: superman
+    password: superman
+    databases: [heroes_database]
+    collection_interval: 30s
+    tls:
+      insecure: true
+
+  postgresql/villains:
+    endpoint: 127.0.0.1:5433
+    transport: tcp
+    username: superbad
+    password: superbad
+    databases: [villains_database]
+    collection_interval: 30s
+    tls:
+      insecure: true
+
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+service:
+  pipelines:
+    metrics/owner:
+      receivers: [postgresql/heroes, postgresql/villains, otlp]
+      exporters: [nop/metrics]
+    traces/owner:
+      receivers: [otlp]
+      exporters: [nop/traces]
+    logs/owner:
+      receivers: [otlp]
+      exporters: [nop/logs]

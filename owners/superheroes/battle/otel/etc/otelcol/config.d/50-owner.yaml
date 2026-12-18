@@ -1,1 +1,28 @@
-receivers: {}
+# Owner OTel additions (receivers / processors / pipelines only).
+# Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
+receivers:
+  mongodb:
+    hosts:
+      - endpoint: 127.0.0.1:27017
+    username: super
+    password: super
+    collection_interval: 30s
+    tls:
+      insecure: true
+
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+service:
+  pipelines:
+    metrics/owner:
+      receivers: [mongodb, otlp]
+      exporters: [nop/metrics]
+    traces/owner:
+      receivers: [otlp]
+      exporters: [nop/traces]
+    logs/owner:
+      receivers: [otlp]
+      exporters: [nop/logs]

@@ -24,12 +24,12 @@ OTel deep-merges them in that order. No start wrapper script.
 
 ## Infra file
 
-Defines **exporters** (`nop/metrics`, `nop/logs`), infra receivers (node_exporter, SPIRE, journal, audit), and infra pipelines.
+Defines **exporters** (`nop/metrics`, `nop/logs`, `nop/traces`), infra receivers (node_exporter, SPIRE, journal, audit), and infra pipelines.
 
 ## Sink lockdown
 
 Owners must not define top-level `exporters` or `connectors`. Prefer
-`exporters: [nop/metrics]` / `[nop/logs]` in owner pipelines. Enforced via Git
+`exporters: [nop/metrics]` / `[nop/logs]` / `[nop/traces]` in owner pipelines. Enforced via Git
 CODEOWNERS / review (not at container start).
 
 ## Example owner file

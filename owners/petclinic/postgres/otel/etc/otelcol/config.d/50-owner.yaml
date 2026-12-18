@@ -1,3 +1,18 @@
 # Owner OTel additions (receivers / processors / pipelines only).
-# Use exporters nop/metrics or nop/logs defined by infra 00-infra.yaml.
-receivers: {}
+# Use exporters nop/metrics, nop/logs, or nop/traces defined by infra 00-infra.yaml.
+receivers:
+  postgresql:
+    endpoint: 127.0.0.1:5432
+    transport: tcp
+    username: petclinic
+    password: petclinic
+    databases: [petclinic]
+    collection_interval: 30s
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    metrics/owner:
+      receivers: [postgresql]
+      exporters: [nop/metrics]
