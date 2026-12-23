@@ -12,8 +12,9 @@ VMs join Flight Control fleet `fedora-bootc-fleet` ([`fleets/fedora-bootc-fleet.
 1. Platform config (`infra-config/fedora-bootc-fleet/…`) via `gitRef`s onto final paths
    (`/etc/spire`, `/etc/spiffe-helper`, `/etc/vault-agent`,
    `/etc/otelcol/config.d/00-infra.yaml`).
-2. Rootful FlightCTL `applications`: spire-agent, spiffe-helper, vault-agent,
-   **node-exporter**, **otelcol**, **fetchit**.
+2. FlightCTL `applications`: rootless `runAs: infra` for spire-agent,
+   spiffe-helper and vault-agent; rootful **node-exporter**, **otelcol**,
+   **fetchit**.
 3. Templated FetchIt config (`fetchit-config` inline) at `/home/owner/.fetchit/config.yaml` —
    fixed `quadlet` method only (**no ConfigReload**).
 4. Telemetry demo: otelcol-contrib scrapes node_exporter + SPIRE, reads journal + audit,
@@ -22,10 +23,11 @@ VMs join Flight Control fleet `fedora-bootc-fleet` ([`fleets/fedora-bootc-fleet.
 **Owners:**
 
 - Workloads: `owners/<owner>/<app>/quadlet/` via FetchIt (rootless Podman, UID 1050).
+  TLS consumers mount the infra-provided `spiffe-svids` bind volume at `/run/secrets/spiffe`.
 - Optional OTel: `owners/<owner>/<app>/otel/` via Fleet `gitRef` →
   `/etc/otelcol/config.d/50-owner.yaml` (receivers / processors / pipelines only; sinks locked via Git).
 - Optional Vault templates: `owners/<owner>/<app>/vault-agent/` via Fleet `gitRef` →
-  `/etc/vault-agent/conf.d/50-owner.hcl` (render into `/run/secrets/app/`).
+  `/etc/vault-agent/conf.d/50-owner.hcl` (render into `/run/secrets/app/`, bind volume `vault-secrets`).
 
 OS image: **Fedora 44** bootc (Podman 5.8.x — required by FetchIt Quadlet). Built via Shipwright;
 golden refresher CronJob keeps the CDI `DataSource` current.
@@ -44,7 +46,7 @@ golden refresher CronJob keeps the CDI `DataSource` current.
 - `fleets/fedora-bootc-fleet.yaml`: Fleet (platform gitRefs + applications + FetchIt config).
 - `infra-config/<fleet>/etc/…`: platform config (guest paths; no mountPath) — not under `fleets/`.
 - `platform/os-base-images/fedora/`: Fedora **44** Containerfile, Shipwright, golden refresher;
-  bakes runtime-dir oneshot, virtiofs SELinux module, NetworkManager (UDN DHCP), and auditd.
+  bakes the `infra` user, runtime tmpfiles, virtiofs SELinux module, NetworkManager (UDN DHCP), and auditd.
 - `platform/flightctl-bootstrap/`: Repository + ResourceSync, enrollment auto-approver.
 - `platform/spire-registration/`: registers each std-vm SPIRE bootstrap Secret
   (`spiffe://…/vms/<owner>/<app>/<name>`).
@@ -91,8 +93,8 @@ under `/var/mnt/*` are infra-mounted data disks; owners only bind-mount them.
 3. Recreate VMs from the new golden disk; enroll with `fleet=fedora-bootc-fleet`.
 4. Verify:
    - SSH works; device Online.
-   - FlightCTL applications: spire-agent / spiffe-helper / vault-agent / node-exporter / otelcol / fetchit Healthy (or progressing).
-   - `owner` linger + `/run/user/1050/podman/podman.sock` present.
+   - FlightCTL applications: spire-agent / spiffe-helper / vault-agent (`runAs: infra`) / node-exporter / otelcol / fetchit Healthy (or progressing).
+   - `infra` linger + `user@1100.service`; `owner` linger + `/run/user/1050/podman/podman.sock` present.
    - FetchIt logs show the owner `quadlet/` bundle applying; user systemd has the owner units.
    - Optional: add a second `.container` under that VM's `quadlet/` and confirm it appears without Fleet edits.
    - Optional: edit owner `otel/.../50-owner.yaml` scrape; confirm otelcol starts.

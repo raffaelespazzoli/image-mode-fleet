@@ -1,0 +1,19 @@
+# Idmapped bind of virtiofs SPIRE bootstrap material.
+# The source stays root-only. On this mount, filesystem UID/GID 0 appears as
+# infra (1100), which the rootless SPIRE Agent can read.
+# Quadlet idmap is rootful-only; this unit runs as root.
+# Unit filename must match Where= (systemd-escape --path /run/spire/bootstrap).
+# Late bind under /run after cloud-init; do not join local-fs.target.
+[Unit]
+Description=Idmapped SPIRE bootstrap view for infra
+DefaultDependencies=no
+Conflicts=umount.target
+Before=umount.target
+After=systemd-tmpfiles-setup.service cloud-init.service org-selinux-modules.service
+ConditionPathExists=/var/lib/secret/spire/tls.crt
+
+[Mount]
+What=/var/lib/secret/spire
+Where=/run/spire/bootstrap
+Type=none
+Options=bind,ro,X-mount.idmap=b:0:1100:1

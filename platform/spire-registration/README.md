@@ -8,7 +8,8 @@ CronJob `spire-registration` (every 5 minutes) lists Secrets labeled
 - `spiffeID`: `spiffe://etl7.ocp.rht-labs.com/vms/<owner>/<app>/<name>`
   (from Secret labels `owner`, `app`, `app.kubernetes.io/instance`)
 - `dns`: `<app>.<owner>.svc.cluster.local` (X.509 SVID DNS SAN for inter-VM TLS hostname verification; existing entries missing the DNS SAN are updated in place)
-- selector: `unix:uid:10002` (spiffe-helper)
+- selector: `unix:uid:1100` (rootless SPIFFE Helper as the `infra` user)
+- transitional second entry: `unix:uid:10002` while `SPIFFE_HELPER_UID_LEGACY` is set
 
 Example: `spiffe://etl7.ocp.rht-labs.com/vms/team-payments/payments-api/payments-api-01`
 

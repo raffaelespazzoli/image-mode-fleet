@@ -28,6 +28,10 @@ spec:
                 # Per-VM spiffeID from Secret labels: spiffe://<td>/vms/<owner>/<app>/<name>
                 # Set WORKLOAD_SPIFFE_ID only to force a shared ID (tests).
                 - name: SPIFFE_HELPER_UID
+                  value: "1100"
+                # Transitional: guests still attesting as the previous helper UID.
+                # Remove after every VM runs the rootless infra helper.
+                - name: SPIFFE_HELPER_UID_LEGACY
                   value: "10002"
                 - name: JWT_SVID_TTL
                   value: "3600"

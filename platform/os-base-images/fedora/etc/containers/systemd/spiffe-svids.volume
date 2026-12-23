@@ -1,0 +1,6 @@
+[Volume]
+VolumeName=spiffe-svids
+Driver=local
+Type=none
+Device=/run/secrets/spiffe
+Options=bind

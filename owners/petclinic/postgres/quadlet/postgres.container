@@ -14,7 +14,7 @@ GroupAdd=keep-groups
 EnvironmentFile=postgres.env
 PublishPort=5432:5432
 Volume=/var/mnt/pgdata:/var/lib/postgresql/data:Z
-Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
+Volume=spiffe-svids.volume:/run/secrets/spiffe:ro
 Volume=./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro,z
 Exec=postgres -c ssl=on -c ssl_cert_file=/run/secrets/spiffe/svid.crt.pem -c ssl_key_file=/run/secrets/spiffe/svid-1050.key.pem -c ssl_ca_file=/run/secrets/spiffe/bundle.crt.pem -c hba_file=/etc/postgresql/pg_hba.conf
 

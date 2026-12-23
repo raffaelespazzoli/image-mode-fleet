@@ -1,16 +1,17 @@
 #!/bin/bash
 # Generate runtime-required derived TLS artifacts in place inside /run/secrets/spiffe:
-#   - svid-bundle.p12       (10002:10003, 0640): PKCS12 truststore for Apicurio/JVM clients
+#   - svid-bundle.p12       (1100:10003, 0640): PKCS12 truststore for Apicurio/JVM clients
 #   - svid-1050.key.pem     (1050:1050,   0600): owner-UID key for workloads enforcing strict key ownership (e.g., PostgreSQL)
 #
 # All workloads read directly from /run/secrets/spiffe via group spiffe-consumers (10003,
-# baked into the OS base image). On SVID rotation, signals SIGHUP to rootless PostgreSQL
+# baked into the OS base image). Helper files are owned by infra (UID 1100).
+# On SVID rotation, signals SIGHUP to rootless PostgreSQL
 # for zero-downtime TLS reload. Quarkus and Redpanda auto-reload PEM files natively.
 set -euo pipefail
 
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
-SPIFFE_UID=10002
+SPIFFE_UID=1100
 SPIFFE_GID=10003
 OWNER_UID=1050
 OWNER_GID=1050

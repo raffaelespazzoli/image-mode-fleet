@@ -3,6 +3,10 @@
 # parentID is derived from the leaf cert SHA1 fingerprint (x509pop).
 # spiffeID is derived from Secret labels: spiffe://<td>/vms/<owner>/<app>/<name>
 # DNS SAN is derived from Secret labels: <app>.<owner>.svc.cluster.local
+#
+# Rootless SPIFFE Helper runs as the infra user, so the unix selector is that UID.
+# SPIFFE_HELPER_UID_LEGACY (optional) keeps a second entry for the previous helper
+# UID until every guest has switched.
 set -euo pipefail
 
 ZTWIM_NS="${ZTWIM_NS:?}"
@@ -10,6 +14,7 @@ TRUST_DOMAIN="${TRUST_DOMAIN:?}"
 SPIFFE_HELPER_UID="${SPIFFE_HELPER_UID:?}"
 JWT_SVID_TTL="${JWT_SVID_TTL:?}"
 SECRET_LABEL="${SECRET_LABEL:?}"
+SPIFFE_HELPER_UID_LEGACY="${SPIFFE_HELPER_UID_LEGACY:-}"
 # Optional override for a single shared ID (tests only). Empty = per-VM from labels.
 WORKLOAD_SPIFFE_ID="${WORKLOAD_SPIFFE_ID:-}"
 
@@ -37,6 +42,94 @@ workload_spiffe_id_for_secret() {
     return 1
   fi
   printf 'spiffe://%s/vms/%s/%s/%s\n' "${TRUST_DOMAIN}" "${owner}" "${app}" "${instance}"
+}
+
+# Print the Entry ID of the parent/spiffeID entry that already carries selector.
+entry_id_for_selector() {
+  local show="$1" selector="$2"
+  printf '%s\n' "$show" | awk -v sel="$selector" '
+    /^Entry ID/ { id=$NF }
+    $0 ~ "Selector[[:space:]]*:[[:space:]]*" sel "$" { print id; exit }
+  '
+}
+
+entry_has_dns() {
+  local show="$1" dns="$2" entry_id="$3"
+  printf '%s\n' "$show" | awk -v want="$dns" -v eid="$entry_id" '
+    /^Entry ID/ { id=$NF; in_entry=(id==eid) }
+    in_entry && $0 ~ "DNS name" && $0 ~ want { found=1 }
+    END { exit found ? 0 : 1 }
+  '
+}
+
+ensure_entry() {
+  local parent_id="$1" spiffe_id="$2" selector="$3" dns_name="$4"
+  shift 4
+  local dns_args=("$@")
+  local show entry_id
+
+  show=$(oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+    "${SPIRE_BIN}" entry show \
+    -parentID "${parent_id}" \
+    -spiffeID "${spiffe_id}" 2>&1 || true)
+
+  entry_id=$(entry_id_for_selector "$show" "$selector" || true)
+  if [[ -n "${entry_id}" ]]; then
+    if [[ -n "${dns_name}" ]] && ! entry_has_dns "$show" "$dns_name" "$entry_id"; then
+      if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+        "${SPIRE_BIN}" entry update \
+        -entryID "${entry_id}" \
+        -parentID "${parent_id}" \
+        -spiffeID "${spiffe_id}" \
+        -selector "${selector}" \
+        -jwtSVIDTTL "${JWT_SVID_TTL}" \
+        "${dns_args[@]}"; then
+        echo "updated ${selector} (added dns=${dns_name})"
+      else
+        echo "ERROR: entry update failed for ${selector}" >&2
+        return 1
+      fi
+    else
+      echo "entry exists for ${selector} — skip"
+    fi
+    return 0
+  fi
+
+  # Existing entry with a stale selector (for example unix:uid:10002) and no
+  # matching selector yet: update that entry in place when it is the only one.
+  if echo "${show}" | grep -Eq "Found 1 entr" && [[ "${selector}" == "unix:uid:${SPIFFE_HELPER_UID}" ]]; then
+    entry_id=$(echo "${show}" | awk '/^Entry ID/{print $NF; exit}')
+    if [[ -z "${entry_id}" ]]; then
+      echo "ERROR: could not parse Entry ID for ${spiffe_id}" >&2
+      return 1
+    fi
+    if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+      "${SPIRE_BIN}" entry update \
+      -entryID "${entry_id}" \
+      -parentID "${parent_id}" \
+      -spiffeID "${spiffe_id}" \
+      -selector "${selector}" \
+      -jwtSVIDTTL "${JWT_SVID_TTL}" \
+      "${dns_args[@]}"; then
+      echo "updated selector to ${selector}"
+      return 0
+    fi
+    echo "ERROR: entry selector update failed" >&2
+    return 1
+  fi
+
+  if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+    "${SPIRE_BIN}" entry create \
+    -parentID "${parent_id}" \
+    -spiffeID "${spiffe_id}" \
+    -selector "${selector}" \
+    -jwtSVIDTTL "${JWT_SVID_TTL}" \
+    "${dns_args[@]}"; then
+    echo "created ${selector}"
+  else
+    echo "ERROR: entry create failed for ${selector}" >&2
+    return 1
+  fi
 }
 
 echo "=== SPIRE registration for std-vm Secrets (${SECRET_LABEL}) ==="
@@ -91,47 +184,14 @@ for ref in "${SECRETS[@]}"; do
     echo "dns=${DNS_NAME}"
   fi
 
-  EXISTING=$(oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
-    "${SPIRE_BIN}" entry show \
-    -parentID "${PARENT_ID}" \
-    -spiffeID "${SPIFFE_ID}" 2>&1 || true)
-  if echo "${EXISTING}" | grep -q "Found [1-9]"; then
-    if [[ -n "${DNS_NAME}" ]] && ! echo "${EXISTING}" | grep -Fq "DNS name         : ${DNS_NAME}" && ! echo "${EXISTING}" | grep -Eq "DNS name[[:space:]]*:[[:space:]]*${DNS_NAME}$"; then
-      ENTRY_ID=$(echo "${EXISTING}" | awk '/^Entry ID/{print $NF; exit}')
-      if [[ -z "${ENTRY_ID}" ]]; then
-        echo "ERROR: could not parse Entry ID for ${SPIFFE_ID}" >&2
-        failed=1
-        continue
-      fi
-      if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
-        "${SPIRE_BIN}" entry update \
-        -entryID "${ENTRY_ID}" \
-        -parentID "${PARENT_ID}" \
-        -spiffeID "${SPIFFE_ID}" \
-        -selector "unix:uid:${SPIFFE_HELPER_UID}" \
-        -jwtSVIDTTL "${JWT_SVID_TTL}" \
-        "${DNS_ARGS[@]}"; then
-        echo "updated (added dns=${DNS_NAME})"
-      else
-        echo "ERROR: entry update failed" >&2
-        failed=1
-      fi
-    else
-      echo "entry exists — skip"
-    fi
+  if ! ensure_entry "${PARENT_ID}" "${SPIFFE_ID}" "unix:uid:${SPIFFE_HELPER_UID}" "${DNS_NAME}" "${DNS_ARGS[@]}"; then
+    failed=1
     continue
   fi
-  if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
-    "${SPIRE_BIN}" entry create \
-    -parentID "${PARENT_ID}" \
-    -spiffeID "${SPIFFE_ID}" \
-    -selector "unix:uid:${SPIFFE_HELPER_UID}" \
-    -jwtSVIDTTL "${JWT_SVID_TTL}" \
-    "${DNS_ARGS[@]}"; then
-    echo "created"
-  else
-    echo "ERROR: entry create failed" >&2
-    failed=1
+  if [[ -n "${SPIFFE_HELPER_UID_LEGACY}" && "${SPIFFE_HELPER_UID_LEGACY}" != "${SPIFFE_HELPER_UID}" ]]; then
+    if ! ensure_entry "${PARENT_ID}" "${SPIFFE_ID}" "unix:uid:${SPIFFE_HELPER_UID_LEGACY}" "${DNS_NAME}" "${DNS_ARGS[@]}"; then
+      failed=1
+    fi
   fi
 done
 

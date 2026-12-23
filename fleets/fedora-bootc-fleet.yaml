@@ -22,6 +22,8 @@ spec:
       os:
         # Pinned to the same @sha256 digest as the golden DataSource (image-mode-fleet-fedora)
         # so newly cloned VMs match current.os.image and skip an unnecessary first-boot OS switch/reboot.
+        # After building OS VERSION 2026.12.23 (infra UID 1100), replace this digest before
+        # relying on runAs: infra. Guests need the new user before those Quadlets can start.
         image: quay.io/raffaelespazzoli/image-mode-fleet@sha256:e36f78ad5154a8657ae065fd13efcb6059a066860cfbd713809f6a19fa6f53e4
       config:
         # Tree is already guest-absolute under etc/… (no mountPath: Fleet→Device drops it
@@ -89,9 +91,11 @@ spec:
                         start: true
                         restart: true
       applications:
-        # Platform agents: rootful; FlightCTL owns lifecycle.
+        # SPIRE / SPIFFE Helper / Vault Agent: rootless as infra (UID 1100).
+        # node-exporter, otelcol, and FetchIt stay rootful.
         - name: spire-agent
           appType: quadlet
+          runAs: infra
           inline:
             - path: spire-agent.container
               content: |
@@ -99,34 +103,30 @@ spec:
                 Description=SPIRE Agent (x509pop attestation)
                 Wants=network-online.target
                 After=network-online.target
-                ConditionPathExists=/var/lib/secret/spire/tls.crt
+                # User Quadlets cannot ConditionPathExists the root-only virtiofs files.
+                # Restart until run-spire-bootstrap.mount publishes the idmapped view.
 
                 [Container]
                 Image=ghcr.io/spiffe/spire-agent:1.14.7
                 ContainerName=spire-agent
-                Network=host
-                PodmanArgs=--pid=host
-                User=10001:10001
-                Volume=/var/lib/secret/spire:/etc/spire/bootstrap:ro,z
-                # :U chowns the bind to the container UID so agent.sock can be created.
-                Volume=/run/spire/sockets:/run/spire/sockets:z,U
+                # Rootless host networking is not the host netns; publish metrics for otelcol.
+                PublishPort=127.0.0.1:9988:9988
+                GroupAdd=keep-groups
+                Volume=/run/spire/bootstrap:/etc/spire/bootstrap:ro,z
+                Volume=/run/spire/sockets:/run/spire/sockets:z
                 Volume=/etc/spire/agent.conf:/etc/spire/agent.conf:ro,z
-                Volume=/var/lib/spire/data:/opt/spire/data:z,U
+                Volume=/var/lib/spire/data:/opt/spire/data:z
                 Exec=-config /etc/spire/agent.conf
 
                 [Service]
-                RuntimeDirectory=spire/sockets
-                RuntimeDirectoryMode=0755
-                # Ensure dir exists and is writable before podman creates the bind mount.
-                ExecStartPre=+/usr/bin/mkdir -p /run/spire/sockets
-                ExecStartPre=+/usr/bin/chown -R 10001:10001 /run/spire
                 Restart=on-failure
                 RestartSec=10s
 
                 [Install]
-                WantedBy=multi-user.target default.target
+                WantedBy=default.target
         - name: spiffe-helper
           appType: quadlet
+          runAs: infra
           inline:
             - path: spiffe-helper.container
               content: |
@@ -140,24 +140,21 @@ spec:
                 [Container]
                 Image=ghcr.io/spiffe/spiffe-helper:0.11.0
                 ContainerName=spiffe-helper
-                PodmanArgs=--pid=host
-                User=10002:10003
+                GroupAdd=keep-groups
                 Volume=/run/spire/sockets:/run/spire/sockets:ro,z
-                Volume=/run/secrets/spiffe:/run/secrets/spiffe:z
+                Volume=spiffe-svids.volume:/run/secrets/spiffe:z
                 Volume=/etc/spiffe-helper/helper.conf:/etc/spiffe-helper/helper.conf:ro,z
                 Exec=-config /etc/spiffe-helper/helper.conf
 
                 [Service]
-                ExecStartPre=+/usr/bin/mkdir -p /run/secrets/spiffe
-                ExecStartPre=+/usr/bin/chown 10002:10003 /run/secrets/spiffe
-                ExecStartPre=+/usr/bin/chmod 0750 /run/secrets/spiffe
                 Restart=on-failure
                 RestartSec=10s
 
                 [Install]
-                WantedBy=multi-user.target default.target
+                WantedBy=default.target
         - name: vault-agent
           appType: quadlet
+          runAs: infra
           inline:
             - path: vault-agent.container
               content: |
@@ -172,25 +169,20 @@ spec:
                 Image=docker.io/hashicorp/vault:1.20.4
                 ContainerName=vault-agent
                 Environment=SKIP_SETCAP=1
-                User=10004
-                GroupAdd=10003
-                Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro,z
-                Volume=/run/vault:/run/vault:z,U
-                Volume=/run/secrets/app:/run/secrets/app:z,U
+                GroupAdd=keep-groups
+                Volume=spiffe-svids.volume:/run/secrets/spiffe:ro,z
+                Volume=/run/vault:/run/vault:z
+                Volume=vault-secrets.volume:/run/secrets/app:z
                 Volume=/etc/vault-agent:/etc/vault-agent:ro,z
                 # Compose conf.d: 00-auth.hcl (infra) + 50-owner.hcl (owner templates).
                 Exec=vault agent -config=/etc/vault-agent/conf.d
 
                 [Service]
-                RuntimeDirectory=vault secrets/app
-                RuntimeDirectoryMode=0750
-                ExecStartPre=+/usr/bin/mkdir -p /run/vault /run/secrets/app
-                ExecStartPre=+/usr/bin/chown -R 10004:10004 /run/vault /run/secrets/app
                 Restart=on-failure
                 RestartSec=10s
 
                 [Install]
-                WantedBy=multi-user.target default.target
+                WantedBy=default.target
         - name: node-exporter
           appType: quadlet
           inline:
@@ -240,7 +232,7 @@ spec:
                 AddCapability=DAC_READ_SEARCH
                 SecurityLabelDisable=true
                 Volume=/etc/otelcol:/etc/otelcol:ro
-                Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
+                Volume=spiffe-svids.volume:/run/secrets/spiffe:ro
                 Volume=/var/log/audit:/var/log/audit:ro
                 Volume=/var/log/journal:/var/log/journal:ro
                 Volume=/run/log/journal:/run/log/journal:ro

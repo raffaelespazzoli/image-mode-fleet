@@ -1,0 +1,13 @@
+# Start the idmapped bind after cloud-init mounts virtiofs SPIRE material.
+# PathExists is evaluated by system systemd (init_t), which can see the
+# root-only virtiofs files.
+[Unit]
+Description=Wait for virtiofs SPIRE bootstrap material
+After=cloud-init.service org-selinux-modules.service
+
+[Path]
+PathExists=/var/lib/secret/spire/tls.crt
+Unit=run-spire-bootstrap.mount
+
+[Install]
+WantedBy=multi-user.target

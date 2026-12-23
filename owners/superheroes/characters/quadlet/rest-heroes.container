@@ -10,7 +10,7 @@ GroupAdd=keep-groups
 Network=app.network
 EnvironmentFile=rest-heroes.env
 PublishPort=8083:8083
-Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
+Volume=spiffe-svids.volume:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always

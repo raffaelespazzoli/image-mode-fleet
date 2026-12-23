@@ -2,7 +2,7 @@
 
 | Path | Applied by | Purpose |
 |------|------------|---------|
-| `quadlet/` | FetchIt (rootless Podman, UID 1050) | Workload Quadlets (one or more `.container` / `.network` / `.env` per VM) |
+| `quadlet/` | FetchIt (rootless Podman, UID 1050) | Workload Quadlets (one or more `.container` / `.network` / `.env` per VM). TLS consumers mount infra-provided `spiffe-svids.volume` at `/run/secrets/spiffe`. |
 | `otel/etc/otelcol/config.d/50-owner.yaml` | Fleet `gitRef` | Optional collector additions |
 | `vault-agent/etc/vault-agent/conf.d/50-owner.hcl` | Fleet `gitRef` | Optional Vault Agent templates |
 

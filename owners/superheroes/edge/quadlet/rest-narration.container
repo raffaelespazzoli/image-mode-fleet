@@ -10,7 +10,7 @@ GroupAdd=keep-groups
 Network=app.network
 EnvironmentFile=rest-narration.env
 PublishPort=8087:8087
-Volume=/run/secrets/spiffe:/run/secrets/spiffe:ro
+Volume=spiffe-svids.volume:/run/secrets/spiffe:ro
 
 [Service]
 Restart=always

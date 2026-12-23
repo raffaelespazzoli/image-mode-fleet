@@ -19,7 +19,7 @@ owners/<owner>/<app>/vault-agent/etc/vault-agent/conf.d/50-owner.hcl
 ## Owner file rules
 
 - **Only** `template` / `template_config` stanzas (no `vault` / `auto_auth`).
-- Prefer destinations under `/run/secrets/app/` (created by the vault-agent Quadlet).
+- Prefer destinations under `/run/secrets/app/` (host path behind the `vault-secrets` bind volume).
 - Paths must be allowed by the JWT role’s Vault policies (demo: `secret/data/experiment/*`).
 - **Empty or fully commented `50-owner.hcl` is OK** — Agent authenticates and
   writes `/run/vault/token` with zero templates. Do not leave live `template`

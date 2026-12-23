@@ -37,7 +37,10 @@ Keep `fleets/fedora-bootc-fleet.yaml` `os.image` on the same tag as `VERSION` / 
 
 ## Users
 
-- Spire/Vault (UIDs 10001–10004): rootful FlightCTL applications.
+- `infra` (UID/GID **1100**): linger enabled; Flight Control runs SPIRE Agent,
+  SPIFFE Helper and Vault Agent as rootless Quadlets (`runAs: infra`).
+- UIDs 10001–10004 remain in the image from the previous rootful layout and are
+  unused by current Quadlets.
 - `owner` (UID/GID **1050**): linger enabled, user `podman.socket` enabled; FetchIt deploys
   owner Quadlets here (rootless). Config: `/home/owner/.fetchit/config.yaml` (from Fleet).
 
@@ -86,9 +89,21 @@ podman push "${DISK}"
 
 - Persistent trees (`/var/lib/secret/…`, `/var/lib/flightctl/certs`, `/var/lib/spire/…`,
   `/etc/spire`, `/etc/otelcol/…`, home trees) are created in the Containerfile.
-- App ephemeral dirs under `/run` (SPIRE sockets, SPIFFE SVIDs, vault token) are created by each
-  Quadlet via systemd `RuntimeDirectory=` (see Fleet applications).
+- App ephemeral dirs under `/run` (SPIRE sockets, SPIFFE SVIDs, vault token) are created by
+  `usr/lib/tmpfiles.d/imf-runtime.conf`. `/run/spire` and `/run/spire/bootstrap` stay
+  root-owned; SPIRE sockets and secret dirs are owned by `infra`. User Quadlets cannot place
+  `RuntimeDirectory=` on global `/run` paths.
+- Virtiofs SPIRE bootstrap files stay root-only at `/var/lib/secret/spire`.
+  `run-spire-bootstrap.path` waits for `tls.crt`, then `run-spire-bootstrap.mount`
+  bind-mounts that tree at `/run/spire/bootstrap` with `X-mount.idmap=b:0:1100:1`,
+  so UID/GID 0 appears as `infra` (1100) on the second mount. The SPIRE Quadlet
+  mounts that idmapped path.
+- `infra` rootless Podman uses `/run/user/1100` from linger + `user@1100.service`.
 - Owner rootless Podman uses `/run/user/1050` from linger + `user@1050.service`.
+- Bind volumes `spiffe-svids` and `vault-secrets` are baked per Podman store
+  (`/etc/containers/systemd/users/1100/`, `/etc/containers/systemd/users/1050/`,
+  and root `/etc/containers/systemd/spiffe-svids.volume`) and kept in sync by
+  Fleet `gitRef`.
 - SELinux module `org_virtiofs_secrets` (built into the image, installed on first boot by
   `org-selinux-modules.service`) allows systemd (`init_t`) to read virtiofs-mounted TLS material
-  so `ConditionPathExists` on `/var/lib/secret/spire/tls.crt` works.
+  so `ConditionPathExists` on `/var/lib/secret/spire/tls.crt` works for the idmapped mount.
