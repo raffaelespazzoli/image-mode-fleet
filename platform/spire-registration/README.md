@@ -14,6 +14,8 @@ CronJob `spire-registration` (every 5 minutes) lists Secrets labeled
 Example: `spiffe://etl7.ocp.rht-labs.com/vms/team-payments/payments-api/payments-api-01`
 
 Requires `pods/exec` on `spire-server-0` in `zero-trust-workload-identity-manager`.
+Transient Kubernetes API timeouts during `wait`/`get`/`exec` are retried with backoff;
+the Job also retries failed pods (`backoffLimit: 2`).
 
 ```bash
 oc -n edge-manager create job --from=cronjob/spire-registration register-now

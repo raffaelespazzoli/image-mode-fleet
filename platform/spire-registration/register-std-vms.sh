@@ -7,6 +7,9 @@
 # Rootless SPIFFE Helper runs as the infra user, so the unix selector is that UID.
 # SPIFFE_HELPER_UID_LEGACY (optional) keeps a second entry for the previous helper
 # UID until every guest has switched.
+#
+# Transient Kubernetes API timeouts are retried so a brief apiserver blip does
+# not fail the CronJob.
 set -euo pipefail
 
 ZTWIM_NS="${ZTWIM_NS:?}"
@@ -17,6 +20,56 @@ SECRET_LABEL="${SECRET_LABEL:?}"
 SPIFFE_HELPER_UID_LEGACY="${SPIFFE_HELPER_UID_LEGACY:-}"
 # Optional override for a single shared ID (tests only). Empty = per-VM from labels.
 WORKLOAD_SPIFFE_ID="${WORKLOAD_SPIFFE_ID:-}"
+OC_REQUEST_TIMEOUT="${OC_REQUEST_TIMEOUT:-30s}"
+KUBE_ATTEMPTS="${KUBE_ATTEMPTS:-4}"
+
+# Match API/connectivity failures only. Do not treat `oc wait` "timed out waiting
+# for the condition" as a retryable transport error.
+TRANSIENT_RE='i/o timeout|dial tcp|Unable to connect to the server|connection refused|connection reset|TLS handshake timeout|error sending request|couldn.t get current server API group list|net/http: request canceled|Client.Timeout|ServiceUnavailable|Too Many Requests|Internal error occurred|EOF'
+
+# Sets KUBE_OUT, KUBE_ERR, KUBE_RC. Retries transient API failures with backoff.
+# Stdout stays in KUBE_OUT so jsonpath captures are not polluted by warnings.
+kube_combined() {
+  local attempt=1 delay=2
+  local errfile combined
+  local -a oc_args=("$@")
+  errfile=$(mktemp)
+  if [[ "${1:-}" != "wait" ]]; then
+    oc_args=(--request-timeout="${OC_REQUEST_TIMEOUT}" "$@")
+  fi
+  while true; do
+    set +e
+    KUBE_OUT=$(oc "${oc_args[@]}" 2>"${errfile}")
+    KUBE_RC=$?
+    set -e
+    KUBE_ERR=$(cat "${errfile}")
+    combined="${KUBE_OUT}"$'\n'"${KUBE_ERR}"
+    if (( KUBE_RC == 0 )); then
+      rm -f "${errfile}"
+      if [[ -n "${KUBE_ERR}" ]]; then
+        printf '%s\n' "${KUBE_ERR}" >&2
+      fi
+      return 0
+    fi
+    if (( attempt >= KUBE_ATTEMPTS )) || ! grep -Eqi "${TRANSIENT_RE}" <<<"${combined}"; then
+      rm -f "${errfile}"
+      return "${KUBE_RC}"
+    fi
+    echo "transient API error (attempt ${attempt}/${KUBE_ATTEMPTS}); retrying in ${delay}s: ${combined}" >&2
+    sleep "${delay}"
+    delay=$(( delay * 2 ))
+    attempt=$(( attempt + 1 ))
+  done
+}
+
+kube() {
+  kube_combined "$@" || {
+    printf '%s\n' "${KUBE_OUT}" >&2
+    printf '%s\n' "${KUBE_ERR}" >&2
+    return "${KUBE_RC}"
+  }
+  printf '%s' "${KUBE_OUT}"
+}
 
 fingerprint_of_pem() {
   local pem="$1"
@@ -34,9 +87,9 @@ workload_spiffe_id_for_secret() {
     return
   fi
   local owner app instance
-  owner=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.owner}')
-  app=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app}')
-  instance=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/instance}')
+  owner=$(kube get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.owner}')
+  app=$(kube get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app}')
+  instance=$(kube get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/instance}')
   if [[ -z "${owner}" || -z "${app}" || -z "${instance}" ]]; then
     echo "ERROR: ${ns}/${name} missing labels owner/app/app.kubernetes.io/instance (got owner=${owner:-} app=${app:-} instance=${instance:-})" >&2
     return 1
@@ -68,15 +121,23 @@ ensure_entry() {
   local dns_args=("$@")
   local show entry_id
 
-  show=$(oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+  # `spire-server entry show` exits non-zero when no entry exists; keep that
+  # output so we can create the missing entry. Transport failures still fail.
+  if ! kube_combined exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
     "${SPIRE_BIN}" entry show \
     -parentID "${parent_id}" \
-    -spiffeID "${spiffe_id}" 2>&1 || true)
+    -spiffeID "${spiffe_id}"; then
+    if grep -Eqi "${TRANSIENT_RE}" <<<"${KUBE_OUT}"$'\n'"${KUBE_ERR}"; then
+      echo "ERROR: entry show failed for ${spiffe_id}: ${KUBE_OUT} ${KUBE_ERR}" >&2
+      return 1
+    fi
+  fi
+  show="${KUBE_OUT}"$'\n'"${KUBE_ERR}"
 
   entry_id=$(entry_id_for_selector "$show" "$selector" || true)
   if [[ -n "${entry_id}" ]]; then
     if [[ -n "${dns_name}" ]] && ! entry_has_dns "$show" "$dns_name" "$entry_id"; then
-      if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+      if kube exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
         "${SPIRE_BIN}" entry update \
         -entryID "${entry_id}" \
         -parentID "${parent_id}" \
@@ -103,7 +164,7 @@ ensure_entry() {
       echo "ERROR: could not parse Entry ID for ${spiffe_id}" >&2
       return 1
     fi
-    if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+    if kube exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
       "${SPIRE_BIN}" entry update \
       -entryID "${entry_id}" \
       -parentID "${parent_id}" \
@@ -118,7 +179,7 @@ ensure_entry() {
     return 1
   fi
 
-  if oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+  if kube exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
     "${SPIRE_BIN}" entry create \
     -parentID "${parent_id}" \
     -spiffeID "${spiffe_id}" \
@@ -135,15 +196,16 @@ ensure_entry() {
 echo "=== SPIRE registration for std-vm Secrets (${SECRET_LABEL}) ==="
 
 SPIRE_POD="spire-server-0"
-oc wait --for=condition=Ready "pod/${SPIRE_POD}" -n "${ZTWIM_NS}" --timeout=120s
-SPIRE_BIN=$(oc exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
+kube wait --for=condition=Ready "pod/${SPIRE_POD}" -n "${ZTWIM_NS}" --timeout=120s
+SPIRE_BIN=$(kube exec -n "${ZTWIM_NS}" "${SPIRE_POD}" -c spire-server -- \
   sh -c 'command -v spire-server 2>/dev/null || find / -name spire-server -type f 2>/dev/null | head -1')
 if [[ -z "${SPIRE_BIN}" ]]; then
   echo "ERROR: spire-server binary not found" >&2
   exit 1
 fi
 
-mapfile -t SECRETS < <(oc get secrets -A -l "${SECRET_LABEL}" -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}')
+SECRETS_RAW=$(kube get secrets -A -l "${SECRET_LABEL}" -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}')
+mapfile -t SECRETS <<<"${SECRETS_RAW}"
 if [[ ${#SECRETS[@]} -eq 0 || -z "${SECRETS[0]:-}" ]]; then
   echo "No Secrets with label ${SECRET_LABEL}; nothing to do."
   exit 0
@@ -154,7 +216,12 @@ for ref in "${SECRETS[@]}"; do
   ns="${ref%%/*}"
   name="${ref#*/}"
   echo "--- ${ns}/${name}"
-  CERT_PEM=$(oc get secret "$name" -n "$ns" -o jsonpath='{.data.tls\.crt}' | base64 -d || true)
+  if ! CERT_B64=$(kube get secret "$name" -n "$ns" -o jsonpath='{.data.tls\.crt}'); then
+    echo "ERROR: cannot read Secret ${ns}/${name}" >&2
+    failed=1
+    continue
+  fi
+  CERT_PEM=$(printf '%s' "${CERT_B64}" | base64 -d || true)
   if [[ -z "${CERT_PEM}" ]]; then
     echo "skip: missing tls.crt"
     continue
@@ -170,8 +237,8 @@ for ref in "${SECRETS[@]}"; do
     failed=1
     continue
   fi
-  OWNER_LABEL=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.owner}')
-  APP_LABEL=$(oc get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app}')
+  OWNER_LABEL=$(kube get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.owner}')
+  APP_LABEL=$(kube get secret "$name" -n "$ns" -o jsonpath='{.metadata.labels.app}')
   DNS_NAME=""
   DNS_ARGS=()
   if [[ -n "${OWNER_LABEL}" && -n "${APP_LABEL}" ]]; then

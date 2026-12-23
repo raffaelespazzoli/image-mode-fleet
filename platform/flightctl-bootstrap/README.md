@@ -40,7 +40,9 @@ approval.
 It calls the Flight Control API with its ServiceAccount token as a bearer token (no
 `flightctl login`, so the 20/h login rate limit does not apply). RBAC: cluster-wide
 `get/list` on VMIs, plus `view` and `flightctl-installer-edge-manager` (enrollment request
-`get/list` + approval `update`) in `edge-manager`.
+`get/list` + approval `update`) in `edge-manager`. Transient Kubernetes or Flight
+Control timeouts and 5xx responses are retried with backoff; the Job also retries
+failed pods (`backoffLimit: 2`).
 
 The firmware UUID is visible to anyone who can read the VMI, so this check is only as strong as
 access to an enrollment certificate (minted per VM by the std-vm enrollment Job).

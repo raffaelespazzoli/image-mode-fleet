@@ -64,8 +64,8 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      backoffLimit: 0
-      activeDeadlineSeconds: 120
+      backoffLimit: 2
+      activeDeadlineSeconds: 240
       template:
         spec:
           restartPolicy: Never
